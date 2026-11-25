@@ -8,7 +8,10 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.0 (unreleased)
+
+Binary incompatible with 0.7.x: `v90m_cfg` and `v90m_stats` are longer (the
+SONAME is `libv90modem.so.0.8`). Rebuild; no source changes are needed.
 
 Added (both roles):
 - `v90m_cfg.echo_recovery`, a `v90m_echo_recovery`: what V.34 does when the

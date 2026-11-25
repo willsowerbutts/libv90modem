@@ -55,9 +55,9 @@ extern "C" {
 #endif
 
 #define V90M_VERSION_MAJOR 0
-#define V90M_VERSION_MINOR 7
-#define V90M_VERSION_PATCH 4
-/* "0.7.4": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_MINOR 8
+#define V90M_VERSION_PATCH 0
+/* "0.8.0": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -600,11 +600,11 @@ typedef struct {
 void     v90m_get_diag(const v90m_t *m, v90m_diag *d);
 /* The name of an error of v90m_diag ("P2D_ERR_INFO1A"), "none" for 0, "?"
  * for a number that is no error; never NULL. Diagnostic text, not an enum:
- * the numbers may change in any version, the names do not within 0.7.x
+ * the numbers may change in any version, the names do not within 0.8.x
  * (the list: docs/api.md). */
 const char *v90m_err_name(int code);
 /* Short names for a log line, never NULL, "?" outside the enum; they do
- * not change within 0.7.x. Phases: "none", "tone", "v8", "phase2",
+ * not change within 0.8.x. Phases: "none", "tone", "v8", "phase2",
  * "phase3", "phase4", "train", "data". Modulations: "none", "V.21",
  * "V.22", "V.22bis", "V.90", "V.34", "V.32bis", "V.92", "Bell 103",
  * "Bell 212A", "x2", "K56flex", "HST". */

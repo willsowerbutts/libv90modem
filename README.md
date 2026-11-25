@@ -14,7 +14,7 @@ analogue telephone adapter, from the ITU-T recommendations. The answering
 side has answered real modems there (see "Tried on real modems"); the
 calling side has not yet called one.
 
-**The API is not stable before version 1.0.** This is 0.7.4; what changed
+**The API is not stable before version 1.0.** This is 0.8.0; what changed
 from one version to the next is in `CHANGELOG.md`.
 
 ## How to use
@@ -302,7 +302,7 @@ clears down; `-m` picks what the caller offers:
 
 ```
 $ build/call_loop
-libv90modem 0.7.4
+libv90modem 0.8.0
 caller   CONNECT 40000/50666 V.92
 answerer CONNECT 50666/40000 V.92
 caller   got "hello from the answerer"

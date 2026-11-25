@@ -1,4 +1,4 @@
-libv90modem 0.7.4
+libv90modem 0.8.0
 caller   CONNECT 38666/52000 V.92
 answerer CONNECT 52000/38666 V.92
 caller   got "hello from the answerer"
