@@ -96,8 +96,9 @@ static void call(const char *name, unsigned mods, int conn, int what, int nrms, 
             c_rx = a_tx;
             v90m_get_state(cl.m, &s1); v90m_get_state(an.m, &s2);
             /* the clock of v90m_get_restarts: the sample just processed is k + 1 */
-            if (fired && was1 && !s1.moving && cl.stop_ms < 0) cl.stop_ms = (k + 1) / 8;
-            if (fired && was2 && !s2.moving && an.stop_ms < 0) an.stop_ms = (k + 1) / 8;
+            /* the last stop: a search's renegotiation can follow another */
+            if (fired && was1 && !s1.moving) cl.stop_ms = (k + 1) / 8;
+            if (fired && was2 && !s2.moving) an.stop_ms = (k + 1) / 8;
             if (k_ev < 0 && s1.moving && s2.moving && s1.modulation == (v90m_conn)conn) k_ev = k + 8000;
             if (k == k_ev) {
                 fired = 1;
@@ -160,8 +161,11 @@ int main(void)
     CHECK(a.reneg_ours >= 1); CHECK_EQ_I(a.reneg_far, 0); CHECK_EQ_I(a.last, V90M_CAUSE_RX_ERRORS);
     CHECK_EQ_I(c.reneg_ours, 0); CHECK_EQ_I(c.reneg_far, a.reneg_ours); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
     CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
+    /* by default (V90M_ECHO_SEARCH) the step is searched for an echo that
+     * moved; there is none, and a renegotiation of ours follows */
     call("V.34", v34, V90M_CONN_V34, NOISE, 140, &c, &a);
-    CHECK(a.retrain_ours >= 1); CHECK_EQ_I(a.retrain_far, 0); CHECK_EQ_I(c.retrain_ours, 0); CHECK_EQ_I(c.retrain_far, a.retrain_ours);
+    CHECK(a.reneg_ours >= 1); CHECK_EQ_I(a.reneg_far, 0); CHECK_EQ_I(c.reneg_ours, 0); CHECK(c.reneg_far >= a.reneg_ours);
+    CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
     CHECK_EQ_I(a.last, V90M_CAUSE_RX_ERRORS); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
 
     /* v90m_retrain: the host's, the far end's on the other end */

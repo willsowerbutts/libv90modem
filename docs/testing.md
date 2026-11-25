@@ -345,7 +345,7 @@ v90m-replay [-a] [-V] [-R HOW] [-9] [-Q] [-x] [-k] [-B] [-H] [-M] [-F] [-u BPS] 
 |---|---|
 | `-a` | A-law line (mu-law otherwise) |
 | `-V` | V.90 not offered (V.34 and below) |
-| `-R HOW` | `echo_recovery`: `renegotiate` (otherwise; as the recordings were made) or `retrain` |
+| `-R HOW` | `echo_recovery`: `renegotiate` (otherwise; as the recordings were made), `retrain` or `search` |
 | `-9` | V.92 offered (PCM upstream up to 48000 bit/s unless `-u`) |
 | `-Q` | with `-9`: a caller's V.92 QC1a not taken (`V90M_OPT_NO_QC`), V.8 as 0.7.3 answered; the replay proof's and the fixtures' V.92 runs use it (a U.S. Robotics 5686 sends a QC1a) |
 | `-x` | x2 offered (`V90M_MOD_X2`) |

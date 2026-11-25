@@ -7,7 +7,7 @@
  *   -a          A-law line (mu-law otherwise)
  *   -V          V.90 not offered (V.34 and below)
  *   -R HOW      echo_recovery: renegotiate (otherwise; as the recordings were
- *               made) or retrain
+ *               made), retrain or search
  *   -9          V.92 offered (PCM upstream up to 48000 bit/s unless -u)
  *   -Q          with -9: a caller's V.92 QC1a is not taken
  *               (V90M_OPT_NO_QC): V.8 as 0.7.3 and earlier answered. The
@@ -351,6 +351,7 @@ static int parse_recovery(const char *s, v90m_echo_recovery *r)
 {
     if (!strcmp(s, "renegotiate")) *r = V90M_ECHO_RENEGOTIATE;
     else if (!strcmp(s, "retrain")) *r = V90M_ECHO_RETRAIN;
+    else if (!strcmp(s, "search")) *r = V90M_ECHO_SEARCH;
     else return -1;
     return 0;
 }

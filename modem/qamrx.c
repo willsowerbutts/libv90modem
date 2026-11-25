@@ -161,6 +161,13 @@ static int64_t mul64(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uin
 
 /* one T/3 sample out of the interpolator and through the equaliser; returns 1
  * when it was the on-time sample of a symbol */
+/* the symbol instants, by timing */
+static void move(qamrx_t *r, int32_t by)
+{
+    r->tnext += by;
+    r->tsum = (int32_t)((uint32_t)r->tsum + (uint32_t)by);
+}
+
 static int produce(qamrx_t *r)
 {
     int got = 0;
@@ -226,12 +233,12 @@ static int produce(qamrx_t *r)
                 if (gn < -4096) gn = -4096;
                 /* second-order loop, time constant about 130 symbols */
                 if (r->timing_fast) {
-                    r->tnext += gn * 256 + r->t_integ;
+                    move(r, gn * 256 + r->t_integ);
                 } else {
                     r->t_integ += gn / 4;
                     if (r->t_integ > ONE24 / 256) r->t_integ = ONE24 / 256;
                     if (r->t_integ < -ONE24 / 256) r->t_integ = -ONE24 / 256;
-                    r->tnext += gn * 32 + r->t_integ;
+                    move(r, gn * 32 + r->t_integ);
                 }
                 r->timing_on = 0;
             }
@@ -245,10 +252,11 @@ static int produce(qamrx_t *r)
 
 int qamrx_tick(qamrx_t *r, int16_t xin)
 {
+    int got = 0;        /* early only where qamrx_put_back has moved the instants back */
     /* Two T/3 instants can fall within one input sample. When the first of
      * them completed a symbol, the second was left for now, so that the caller's
      * qamrx_update() saw the equaliser line as it was for that symbol. */
-    if (r->running) while (r->tnext <= 0) (void)produce(r);
+    if (r->running) while (!got && r->tnext <= 0) got = produce(r);
 
     r->ring[r->rpos] = xin;
     r->rpos = (r->rpos + 1) & 63;
@@ -256,10 +264,8 @@ int qamrx_tick(qamrx_t *r, int16_t xin)
     if (!r->running) return 0;
 
     r->tnext -= ONE24;
-    while (r->tnext <= 0) {
-        if (produce(r)) return 1;
-    }
-    return 0;
+    while (!got && r->tnext <= 0) got = produce(r);
+    return got;
 }
 
 void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
@@ -318,8 +324,10 @@ void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
         if (phi < -32768) phi = -32768;
         r->freq = add32(r->freq, phi * 16);
         r->theta += (uint32_t)(phi * 1043);
+        r->favg += r->freq - r->favg / 4096;
     }
     r->theta += r->dcar + (uint32_t)r->freq;
+    if (flags & QRX_COAST) move(r, r->t_integ);
 
     /* The equaliser can absorb any timing phase, so the timing loop alone does
      * not pin the taps in place. Every 1024 symbols nudge the sampling instant
@@ -329,6 +337,25 @@ void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
         int32_t c = qamrx_centroid(r) - QRX_CENTER * 256;
         if (c > 512) c = 512;
         if (c < -512) c = -512;
-        r->tnext -= c * 655;
+        move(r, -c * 655);
     }
+}
+
+void qamrx_keep(const qamrx_t *r, qamrx_keep_t *k)
+{
+    int i;
+    for (i = 0; i < QRX_NTAP; i++) { k->cr[i] = r->cr[i]; k->ci[i] = r->ci[i]; }
+    k->freq = r->favg; k->theta = r->theta; k->tsum = r->tsum; k->nsym = r->nsym;
+}
+
+void qamrx_put_back(qamrx_t *r, const qamrx_keep_t *k, int64_t rate)
+{
+    int32_t n = (int32_t)(((uint32_t)r->nsym - (uint32_t)k->nsym) & 0x7fffffffu);
+    int i;
+    for (i = 0; i < QRX_NTAP; i++) { r->cr[i] = k->cr[i]; r->ci[i] = k->ci[i]; }
+    hold_taps(r);
+    r->freq = (int32_t)(k->freq / 4096); r->t_integ = (int32_t)(rate / 4096);
+    r->favg = k->freq;
+    r->theta = k->theta + (uint32_t)n * r->dcar + (uint32_t)(k->freq * n / 4096);
+    move(r, (int32_t)((uint32_t)(rate * n / 4096) - ((uint32_t)r->tsum - (uint32_t)k->tsum)));
 }

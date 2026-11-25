@@ -19,6 +19,7 @@
 #define QRX_CARRIER 2           /* adapt the carrier loop */
 #define QRX_TIMING  4           /* adapt the timing loop */
 #define QRX_TFAST   8           /* with QRX_TIMING: acquisition gain, phase only */
+#define QRX_COAST   32          /* not QRX_TIMING: the symbol clock goes on at the rate it has */
 #define QRX_DENSE   16          /* the wanted points differ in size (data mode): scale the
                                    carrier and timing errors by the mean power, not by
                                    this point's own, which makes small points shout */
@@ -48,6 +49,8 @@ typedef struct {
     int32_t  zr, zi;            /* derotated point of the newest symbol */
     int32_t  nsym;              /* symbols out, modulo 2^31 */
     int32_t  mse;               /* smoothed |e|^2 / |d|^2, Q16 (65536 = 0 dB) */
+    int32_t  tsum;              /* what timing has moved the instants by, Q24 (wraps) */
+    int64_t  favg;              /* freq over some 4096 symbols, Q12 */
     int32_t  cgrow;             /* the most any tap can have moved since the
                                    taps were last held (qamrx_update) */
     int64_t  mse_acc;           /* the same with 8 more fractional bits */
@@ -77,6 +80,13 @@ void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift);
 void qamrx_stop(qamrx_t *r);
 void qamrx_get_eq(const qamrx_t *r, int32_t *cr, int32_t *ci, int32_t *freq);
 void qamrx_sync_eq(qamrx_t *r, int32_t delay_q8, const int32_t *cr, const int32_t *ci, int32_t freq);
+
+/* The taps and loops at a moment, to be put back later as if they had been
+ * held since: the carrier at its average frequency, the symbol instants at
+ * rate (Q12 of what tsum moves by in a symbol). */
+typedef struct { int32_t cr[QRX_NTAP], ci[QRX_NTAP]; int64_t freq; uint32_t theta; int32_t tsum, nsym; } qamrx_keep_t;
+void qamrx_keep(const qamrx_t *r, qamrx_keep_t *k);
+void qamrx_put_back(qamrx_t *r, const qamrx_keep_t *k, int64_t rate);
 /* centre of gravity of the equaliser taps, in T/3 taps x 256 */
 int  qamrx_centroid(const qamrx_t *r);
 /* For data mode: x, or 0 when it is an impulse, more than 18 dB above the

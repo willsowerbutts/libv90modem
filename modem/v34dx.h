@@ -26,6 +26,7 @@
 #include "seqhunt.h"
 #include "ec.h"
 #include "ecdly.h"
+#include "ecfind.h"
 #include "tonedet.h"
 #include "callev.h"
 #include "v34up.h"
@@ -38,8 +39,10 @@ typedef void (*v34dx_putbit_fn)(void *user, int bit);
 
 /* v34dx_cfg.echo_recovery, as v90m_echo_recovery: renegotiate down; or retrain,
  * since only that trains the echo cancellers again (they do not adapt in data
- * mode), also when B1 of a renegotiation fails, rather than end the call */
-enum { DX_ECHO_RENEGOTIATE, DX_ECHO_RETRAIN };
+ * mode), also when B1 of a renegotiation fails, rather than end the call; or
+ * search for where our echo has gone (ecfind.h), move its canceller there and
+ * resume the receiver, and renegotiate or retrain when that does not do */
+enum { DX_ECHO_RENEGOTIATE, DX_ECHO_RETRAIN, DX_ECHO_SEARCH };
 
 typedef struct {
     int answer;             /* 1 answer modem, 0 call modem */
@@ -141,6 +144,10 @@ enum { DXS_SIL, DXS_S, DXS_SBAR, DXS_PP, DXS_TRN, DXS_J, DXS_JP, DXS_TRN4, DXS_M
 
 #define DX_MAX_ECHO_DELAY 3839  /* the longest own-path delay that can be given */
 #define DX_FBUF 256
+#define PH_PTS  128             /* points the carrier's phase is found from, after PH_SKIP that
+                                   the equaliser's line and the canceller's are old in */
+#define PH_SKIP 80
+#define PH_OFF  (PH_SKIP + 1)
 
 typedef struct {
     v34dx_cfg   cfg;
@@ -212,6 +219,32 @@ typedef struct {
                                        measures a fall from */
     int         rate_drops;
     v34dx_steps_t steps;
+    /* the receiver before an echo moved, and back in data mode without a word
+     * to the far end (v34dx.c, resume) */
+    qamrx_keep_t keep[2];
+    struct { int32_t tsum, nsym; } keep_at[8];  /* a snapshot's timing, the last 8 */
+    int         keep_i, keep_n, keeps;
+    v34_pt_t    ph[PH_PTS];         /* points, to find the carrier's phase in */
+    int         ph_n, ph_k, ph_best, ph_fine;    /* ph_n: points, from -PH_SKIP on; -PH_OFF: idle */
+    int64_t     ph_min, ph_sum;
+    int         find_step;          /* rate_down saw a step */
+    int         sane_on, sane_ok, sane_bad; /* is what it decodes data? from vrx.frames sane_f on */
+    uint32_t    sane_f, sane_fr, sane_sh;       /* vrx.frames and vrx.shell_errors as a window of it began */
+    int32_t     find_by;            /* what it last moved by */
+    int         find_good;          /* since the canceller moved, data is good again */
+    ecfind_t    find;               /* DX_ECHO_SEARCH: where has the echo gone */
+    int         find_far;           /* ... the far canceller's */
+    int         find_2nd;           /* ... the other one now */
+    int         find_wait;          /* rate_down waits for it */
+    int         find_moved;         /* times it has moved the canceller; find_settle: and not renegotiated since */
+    int         find_settle;
+    int         find_tries;         /* its renegotiations so far */
+    int         find_rn;            /* the one under way is its own; find_resent: S sent again */
+    int         find_resent;
+    uint32_t    find_t0;            /* when it began */
+    int         find_noise;         /* in a renegotiation, it found the echo where it was */
+    int         b1_bad;             /* B1 of this start of data was wrong */
+    int         finds;              /* times the cancellers were moved */
     v34dx_stop_t stop;              /* not yet taken (v34dx_stop_take) */
 } v34dx_t;
 

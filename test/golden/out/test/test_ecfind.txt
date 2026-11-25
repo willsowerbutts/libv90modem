@@ -1,0 +1,10 @@
+  echo +160 samples: moved +160 after 7168 samples
+  echo -160 samples: moved -160 after 4096 samples
+  echo +80 samples: moved +80 after 10240 samples
+  echo +75 samples: moved +75 after 15360 samples
+  echo -89 samples: moved -89 after 7168 samples
+  echo +3 samples: moved +3 after 6144 samples
+  echo -3 samples: moved -3 after 6144 samples
+  echo +320 samples: moved +320 after 9216 samples
+  echo -320 samples: moved -320 after 4096 samples
+ecfind: 8 checks, 0 failures

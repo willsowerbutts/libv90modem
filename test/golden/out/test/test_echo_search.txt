@@ -1,0 +1,37 @@
+  jump -160                        far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 0.6 s
+  jump +76                         far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.6 s
+  jump +199                        far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.7 s
+  jump +44                         far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.6 s
+  jump -83                         far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 0.7 s
+  jump +80                         far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.6 s
+  jump -160, and back 0.4 s later  far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 0 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.7 s
+  lost 20 ms                       far echo 0.06: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.7 s
+  lost 40 ms                       far echo 0.06: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.7 s
+  lost 10 ms                       far echo 0.06: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.7 s
+  repeated 20 ms                   far echo 0.06: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.7 s
+  lost 20 ms five times, 4 s apart far echo 0.06: 0 retrains, 0 renegotiations, canceller moved 5 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 3.4 s
+  lost 20 ms, 8 s later jump +80   far echo 0.06: 0 retrains, 1 renegotiations, canceller moved 2 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 1.4 s
+  jump -160                        far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 0.3 s
+  jump +76                         far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.3 s
+  jump +199                        far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.2 s
+  jump +44                         far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.3 s
+  jump -83                         far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 0.3 s
+  jump +80                         far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.2 s
+  jump -160, and back 0.4 s later  far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 2 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 1.0 s, bad 0.5 s
+  lost 20 ms                       far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.3 s
+  lost 40 ms                       far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.3 s
+  lost 10 ms                       far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.3 s
+  repeated 20 ms                   far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 0.3 s
+  lost 20 ms five times, 4 s apart far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 5 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s, bad 1.5 s
+  lost 20 ms, 8 s later jump +80   far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 2 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.9 s, bad 0.6 s
+  lost 20 ms, far end's clock -90 ppm: 0 retrains, 0 renegotiations, moved 1 times
+  lost 20 ms, far end's clock +90 ppm: 0 retrains, 0 renegotiations, moved 1 times
+  out of step by 1 symbols: 0 retrains, 1 renegotiations
+  out of step by 64 symbols: 0 retrains, 1 renegotiations
+  jump +160, the far end renegotiates 0.3 s later, far echo 0.06: 0 retrains, 1 renegotiations, moved 1 times
+  jump +160, the far end renegotiates 0.3 s later, far echo 0.20: 0 retrains, 1 renegotiations, moved 1 times
+  the echo moves during a renegotiation: 0 retrains, 1 renegotiations, moved 1 times
+  noise that stays: 0 retrains, 16800 / 16800 bit/s (was 28800)
+  near echo +30 samples: near canceller 0 -> 30, far 2362 -> 2362; 0 retrains
+  no echo at the far end, noise: 0 retrains, 1 renegotiations
+echo_search: 506 checks, 0 failures

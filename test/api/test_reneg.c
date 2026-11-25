@@ -45,8 +45,8 @@ static void reneg_call(const char *name, unsigned cmods, unsigned amods, int con
     end_init(&cl, V90M_ROLE_ORIGINATE, cmods);
     end_init(&an, V90M_ROLE_ANSWER, amods);
     if (cl.m && an.m) {
-        CHECK_EQ_I(v90m__answer(an.m)->cfg.echo_recovery, V90M_ECHO_RETRAIN);     /* v90m_cfg_default's */
-        CHECK_EQ_I(v90m__orig(cl.m)->cfg.echo_recovery, V90M_ECHO_RETRAIN);
+        CHECK_EQ_I(v90m__answer(an.m)->cfg.echo_recovery, V90M_ECHO_SEARCH);     /* v90m_cfg_default's */
+        CHECK_EQ_I(v90m__orig(cl.m)->cfg.echo_recovery, V90M_ECHO_SEARCH);
         for (k = 0; k < 8000 * 70; k++) {
             int16_t c_tx, a_tx;
             v90m_process_linear(cl.m, &c_rx, &c_tx, 1);

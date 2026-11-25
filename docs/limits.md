@@ -969,8 +969,8 @@ channel"):
 ## Memory
 
 - **The answering side's state sets the memory of a modem.** One modem,
-  either role, is `v90m_mem_size()` octets: 106480 on x86-64, 106176 on
-  ARMv5, within `V90M_MEM_SIZE` (108 KiB) on every port target. The
+  either role, is `v90m_mem_size()` octets: 116808 on x86-64, 116504 on
+  ARMv5, within `V90M_MEM_SIZE` (120 KiB) on every port target. The
   calling side's state, whose modulations after V.8 share memory, is some
   52 KiB: shrinking the calling side further (such as a union inside the
   V.90 / V.92 analogue modem's state, some 6 KB) no longer lowers

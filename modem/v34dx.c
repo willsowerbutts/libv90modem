@@ -8,6 +8,7 @@ int16_t v34dx_trace_tx(int16_t y);
 #include "v34dx.h"
 #include "clock.h"
 #include "probe.h"
+#include "sintab.h"
 #include "pcmenc.h"
 #include "../v90/v90_pcm.h"
 
@@ -29,12 +30,22 @@ int16_t v34dx_trace_tx(int16_t y);
 #define T_PHASE4_MS    2500     /* 11.4.2.1.2 / 11.4.2.2.2, plus three round trips */
 #define T_RENEG_S_MS   300      /* S heard but no S-bar: answer with S all the same */
 #define T_RENEG_MS     6000
+#define T_FIND_MS      1500     /* ... with an echo astray (DX_ECHO_SEARCH): a retrain is what may mend it */
 #define CLEAR_MPS      6        /* MP sequences of a cleardown before we go silent regardless */
 /* is the line still good enough for the rate? (as p34d; v34up.h) */
 #define Q_MARGIN_DB10  30
 #define Q_STEP_DB10    60       /* rate_down, DX_ECHO_RETRAIN: fallen this far, retrain */
 #define STEP_HOLD0     480000   /* a retrain found the echo where it was: no more for 1 min, doubling ... */
 #define STEP_HOLD_MAX  7680000  /* ... up to 16 min */
+/* DX_ECHO_SEARCH: begun after this many symbols past the rate's error; judged
+ * every FIND_EVERY samples until FIND_MAX */
+#define FIND_FROM      160
+#define FIND_EVERY     1024
+#define FIND_MAX       16384
+#define FIND_TOTAL     48000    /* 6 s: all of it, renegotiations included */
+#define FIND_GOOD      3        /* FIND_EVERYs that data must be good for */
+#define FIND_TRIES     2        /* renegotiations */
+#define FIND_RESEND    2        /* times S is sent again in one */
 #define STEP_MOVED     2        /* samples: an echo that moved less has not moved */
 
 enum { RX_OFF, RX_WAIT_S, RX_KNOWN, RX_SEQ, RX_HOLD, RX_SRES, RX_DATA };
@@ -412,6 +423,8 @@ static void rx_begin_data(v34dx_t *p)
     p->mse_ref = (p->up.rx.mse > 0 ? p->up.rx.mse : 1) << 12;
     p->rxmode = RX_DATA;
     p->rx_starts++;
+    p->b1_bad = 0;
+    p->up.hold = 0; p->ph_n = -PH_OFF; p->sane_on = 0;
     p->seq_mp = 0;
     sdet_init(&p->sdet, p->cfg.sym_rate, p->cfg.rx_car_num, p->cfg.rx_car_den);    /* watches for S from here on */
 }
@@ -438,6 +451,12 @@ static void start_reneg_tx(v34dx_t *p)
     p->t_neg = p->now; enter(p, DX_P4_TRN);
 }
 
+/* of an error this much of the signal, in the units of pw_res */
+static int32_t error_power(const v34dx_t *p, int32_t mse)
+{
+    return (int32_t)((int64_t)p->pw_res * (mse < 65536 ? mse : 65536) >> 16);
+}
+
 /* could the echo of canceller c, uncancelled, be an error of this power?
  * Within 6 dB: moved, it leaves itself and the model of where it was */
 static int echo_matters(const ec_t *c, int32_t noise)
@@ -457,8 +476,7 @@ static void echo_places(const v34dx_t *p, v34dx_places_t *e)
 
 static void step_retrain(v34dx_t *p)
 {
-    int32_t mse = p->up.rx.mse < 65536 ? p->up.rx.mse : 65536;
-    p->steps.noise = (int32_t)((int64_t)p->pw_res * mse >> 16);
+    p->steps.noise = error_power(p, p->up.rx.mse);
     echo_places(p, &p->steps.at);
     p->steps.pending = 1;
     retrain(p, WHY_RX_ERRORS, DX_WHY_SNR_STEP);
@@ -482,33 +500,364 @@ static void step_judge(v34dx_t *p)
     s->hold = s->wait;
 }
 
-/* the receiver's error has been above what the rate needs for a second */
-static void rate_down(v34dx_t *p)
+static void find_stop(v34dx_t *p) { p->find.on = p->find_wait = p->find_2nd = p->find_noise = p->find_moved = p->find_settle = p->find_tries = p->find_rn = 0; }
+
+static void lower_rate(v34dx_t *p, int32_t now)
 {
-    int32_t now = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
     int32_t snr = now - Q_MARGIN_DB10;
     int32_t b10 = (snr - V34UP_SNR0_DB10) * 10 / 30;
     int n = (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400, cur = p->rx_rate / 2400;
-    int32_t was = probe_db10((int64_t)65536 << 12, p->mse_ref > 0 ? p->mse_ref : 1);
-#ifdef P34D_TRACE
-    if (p->cfg.echo_recovery)
-        printf("          V.34 rate_down: SNR now %d, lately %d, at training %d, rate's limit %d (0.1 dB)\n",
-               (int)now, (int)was, (int)p->snr_db10, probe_db10(65536, p->up.mse_limit));
-#endif
-    /* Fallen in a step, not over seconds: the path changed, as when a
-     * jitter buffer takes one more packet and our echo comes a packet
-     * later. Whether it fell fast tells this apart, not how far: where the
-     * SNR lands after our echo moves depends on the echo, not on the rate. */
-    if (p->cfg.echo_recovery && was - now >= Q_STEP_DB10 && !p->steps.hold && !p->steps.barred) {
-        step_retrain(p);
-        return;
-    }
     if (n >= cur) n = cur - 1;
     if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { retrain(p, WHY_RX_ERRORS, DX_WHY_SNR_DECLINED); return; }
     p->line_n = n;
     set_mp_limits(p, 0);
     p->rate_drops++;
     stopped(p, DX_BY_NEAR, DX_WHY_SNR_DECLINED);
+    start_reneg_tx(p);
+}
+
+/* the receiver's error has been above what the rate needs for a second */
+static void rate_down(v34dx_t *p)
+{
+    int32_t now = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
+    int32_t was = probe_db10((int64_t)65536 << 12, p->mse_ref > 0 ? p->mse_ref : 1);
+#ifdef P34D_TRACE
+    if (p->cfg.echo_recovery)
+        printf("          V.34 rate_down: SNR now %d, lately %d, at training %d, rate's limit %d (0.1 dB)\n",
+               (int)now, (int)was, (int)p->snr_db10, probe_db10(65536, p->up.mse_limit));
+#endif
+    if (p->find_wait) return;
+    /* Fallen in a step, not over seconds: the path changed, as when a
+     * jitter buffer takes one more packet and our echo comes a packet
+     * later. Whether it fell fast tells this apart, not how far: where the
+     * SNR lands after our echo moves depends on the echo, not on the rate. */
+    p->find_step = was - now >= Q_STEP_DB10;
+    if (p->find.on) { p->find_wait = 1; return; }
+    if (p->cfg.echo_recovery && p->find_step) {
+        if (!p->steps.hold && !p->steps.barred) { step_retrain(p); return; }
+    }
+    find_stop(p);
+    lower_rate(p, now);
+}
+
+/* ---- DX_ECHO_SEARCH: the receiver back, without a renegotiation ----
+ *
+ * A renegotiation's or a retrain's periodic signals are where an ATA puts its
+ * jitter buffer right, and our echo moves again. But data goes on all the
+ * while, and the far end's signal with it: only our receiver is lost, which has
+ * adapted on wrong decisions since. So it is put back as it was before the echo
+ * moved, with its loops where they would be by now. Timing and taps come out
+ * right, but not the carrier's phase, to the degree or two that a dense
+ * constellation needs: that is looked for, in a quarter turn (the rest is
+ * differential), as the one that puts the points on the odd integers. */
+
+#define KEEP_EVERY 1024         /* symbols; timing's rate is taken over KEEP_MIN .. 8 of them */
+#define KEEP_MIN   4
+#define PH_STEPS   256
+
+static void keep(v34dx_t *p)
+{
+    if (++p->keep_n < KEEP_EVERY) return;
+    p->keep_n = 0; p->keep_i = (p->keep_i + 1) & 7;
+    if (p->keeps < 8) p->keeps++;
+    qamrx_keep(&p->up.rx, &p->keep[p->keep_i & 1]);
+    p->keep_at[p->keep_i].tsum = p->up.rx.tsum; p->keep_at[p->keep_i].nsym = p->up.rx.nsym;
+}
+
+/* Back in data mode after a disturbance, with nothing renegotiated: a receiver
+ * in lock can still have the wrong place in the far end's frames, which its
+ * error does not show and the trellis does. Then a renegotiation, which begins
+ * them again. */
+#define SANE_SHELL  32          /* one bad shell frame in so many */
+#define SANE_FROM   100         /* mapping frames: by then what was in the decoder is out */
+static void sane_start(v34dx_t *p)
+{
+    p->sane_on = 1; p->sane_bad = p->sane_ok = 0;
+    p->sane_f = p->up.vrx.frames + SANE_FROM;
+    p->sane_fr = p->sane_f; p->sane_sh = p->up.vrx.shell_errors;
+}
+
+/* Was it what we receive that jumped, not our echo? A packet lost on its way to
+ * us brings the echo forward as much, and the far end's data with it: its
+ * carrier by some angle, which the phase found shows, and the frames of it that
+ * the decoder counts. Packets of 10 ms, up to 4; of those that the phase allows
+ * the one nearest to what the echo moved by (an ATA may add to it). */
+#define SKIP_UNIT 80
+#define SKIP_MAX  4
+#define SKIP_TOL  12                    /* of PH_STEPS, 4 degrees */
+static void skipped(v34dx_t *p)
+{
+    int32_t n, best = 0, least = INT32_MAX, sym, off, way;
+    for (n = -SKIP_MAX; n <= SKIP_MAX; n++) {
+        if (n * SKIP_UNIT * p->cfg.sym_rate % 8000 != 0) continue;
+        sym = n * SKIP_UNIT * p->cfg.sym_rate / 8000;
+        if (sym & 1) continue;
+        /* the angle, of a quarter turn in PH_STEPS */
+        off = (int32_t)(((uint32_t)sym * p->up.rx.dcar) >> (30 - 8)) & (PH_STEPS - 1);
+        off = (p->ph_best - off) & (PH_STEPS - 1);
+        if (off > PH_STEPS / 2) off = PH_STEPS - off;
+        if (off > SKIP_TOL) continue;
+        way = p->find_by + n * SKIP_UNIT;
+        if (way < 0) way = -way;
+        if (n != 0 && way > 2 * SKIP_UNIT) continue;
+        if (way < least || n == 0) { least = n == 0 ? way / 4 : way; best = sym; }
+    }
+#ifdef P34D_TRACE
+    printf("          V.34 resumed: echo moved %d, so the far end's signal skipped %d symbols\n", p->find_by, (int)best);
+#endif
+    if (best) v34_rx_skip(&p->up.vrx, best);
+}
+
+static void resume(v34dx_t *p)
+{
+    const qamrx_keep_t *k = &p->keep[(p->keep_i - 1) & 1];     /* the last may be of after the move */
+    int32_t t, n;
+    /* in data mode, or where B1 has failed: the far end is in data mode, and
+     * its clock and carrier have gone on through the renegotiation */
+    if (p->keeps < KEEP_MIN || p->up.par.cfg.nonlinear || p->rxmode != RX_DATA
+        || (p->in_reneg ? !p->b1_bad : !p->up.rx_ready)) return;
+    t = (int32_t)((uint32_t)k->tsum - (uint32_t)p->keep_at[(p->keep_i + 1 - p->keeps) & 7].tsum);
+    n = k->nsym - p->keep_at[(p->keep_i + 1 - p->keeps) & 7].nsym;
+    if (n <= 0) return;
+    qamrx_put_back(&p->up.rx, k, (int64_t)t * 4096 / n);
+    p->up.hold = 1;
+    p->ph_n = -PH_SKIP; p->ph_k = p->ph_fine = 0; p->ph_sum = 0; p->ph_min = INT64_MAX;
+}
+
+/* the error of n points turned by step k of a quarter turn, about the odd integers */
+static int64_t phase_error(const v34dx_t *p, int n, int k)
+{
+    int32_t c = sintab[(k + SIN_N / 4) & SIN_MASK], s = sintab[k & SIN_MASK];
+    int64_t e = 0;
+    int i;
+    for (i = 0; i < n; i++) {
+        int32_t re = (p->ph[i].re * c + p->ph[i].im * s) >> 15, im = (p->ph[i].im * c - p->ph[i].re * s) >> 15;
+        re = (re & (2 * V34_ONE - 1)) - V34_ONE; im = (im & (2 * V34_ONE - 1)) - V34_ONE;
+        e += re * re + im * im;
+    }
+    return e;
+}
+
+/* A point in data mode. The phase is looked for PH_PER steps a symbol, in
+ * PH_PTS points; by then it is some 70 symbols old, and the carrier may be off
+ * by a little in frequency: looked for again nearby, in fewer points and at
+ * once, before the receiver goes on by itself. */
+#define PH_PER   4
+#define PH_FINE  64             /* points */
+#define PH_NEAR  12             /* steps either way */
+static void resume_point(v34dx_t *p)
+{
+    int64_t e, least = INT64_MAX;
+    int i, at = 0;
+    if (p->ph_n == -PH_OFF) return;
+    if (p->ph_n < (p->ph_fine ? PH_FINE : PH_PTS)) {
+        if (p->ph_n >= 0) p->ph[p->ph_n] = v34up_scale_in(&p->up);
+        p->ph_n++;
+        return;
+    }
+    if (!p->ph_fine) {
+        for (i = 0; i < PH_PER; i++, p->ph_k++) {
+            e = phase_error(p, PH_PTS, p->ph_k);
+            p->ph_sum += e;
+            if (e < p->ph_min) { p->ph_min = e; p->ph_best = p->ph_k; }
+        }
+        if (p->ph_k < PH_STEPS) return;
+        if (p->ph_min * 2 >= p->ph_sum / PH_STEPS) { p->ph_n = -PH_OFF; p->up.hold = 0; return; }
+        p->up.rx.theta += (uint32_t)p->ph_best << (30 - 8);
+        p->ph_fine = 1; p->ph_n = 0;
+        return;
+    }
+    for (i = -PH_NEAR; i <= PH_NEAR; i++) {
+        e = phase_error(p, PH_FINE, i);
+        if (e < least) { least = e; at = i; }
+    }
+    p->up.rx.theta += (uint32_t)at << (30 - 8);
+    p->ph_best = (p->ph_best + at) & (PH_STEPS - 1);
+    p->ph_n = -PH_OFF;
+    p->up.hold = 0;
+#ifdef P34D_TRACE
+    printf("          V.34 resumed: phase %.1f deg (%+.1f), %.1f dB better than the average\n", p->ph_best * 90.0 / PH_STEPS, at * 90.0 / PH_STEPS,
+           probe_db10(p->ph_sum / PH_STEPS, p->ph_min > 0 ? p->ph_min : 1) / 10.0);
+#endif
+    if (p->in_reneg) {
+        p->up.rx_ready = 1; p->b1_bad = 0;      /* B1 is past: what comes is data (sane_tick will say) */
+        find_stop(p);
+        sane_start(p);
+        return;
+    }
+    skipped(p);
+}
+
+/* ---- DX_ECHO_SEARCH: where has the echo gone? ----
+ *
+ * Found, the canceller is moved and the receiver resumed. The search goes on,
+ * for the echo may move again; when the data is not good then, and the echo
+ * has stayed, a renegotiation (whose signals may move it: the search goes on
+ * through that too, and when B1 fails, from there). */
+
+static void find_begin(v34dx_t *p, int far, int refill)
+{
+    ecfind_start(&p->find);
+    if (refill || far != p->find_far) p->find.upto += ECF_HIST;    /* its history is of another place */
+    p->find_far = far;
+}
+
+/* the echo from beyond a packet network can move, the near hybrid's cannot:
+ * the far canceller's first, when its echo is loud enough */
+static void find_start(v34dx_t *p)
+{
+    if (p->cfg.echo_recovery != DX_ECHO_SEARCH || p->find.on || p->clearing) return;
+    find_stop(p);
+    p->find_t0 = p->now;
+    find_begin(p, p->far_on && echo_matters(&p->fec, error_power(p, p->up.rx.mse)), 0);
+}
+
+/* the canceller moved to where the echo is now, d samples later. 0, or -1:
+ * out of reach */
+static int find_move(v34dx_t *p, int d)
+{
+    int at = p->ecd.delay + (p->find_far ? p->far_back : 0) + d;
+    if (at < 0 || at + EC_NTAP >= ECDLY_HIST - 8) return -1;
+    if (p->find_far) p->far_back += d;
+    else { p->ecd.delay += d; p->far_back -= d; }
+    p->finds++; p->find_moved++; p->find_settle = 1; p->find_good = 0; p->find_by = d;
+    find_begin(p, p->find_far, 1);
+    resume(p);
+    return 0;
+}
+
+static void find_reneg(v34dx_t *p)
+{
+    p->find_tries++; p->find_settle = 0; p->find_rn = 1; p->find_resent = 0;
+    find_begin(p, p->find_far, 0);
+    neg_reset(p);
+    stopped(p, DX_BY_NEAR, DX_WHY_SNR_STEP);
+    start_reneg_tx(p);
+}
+
+static void sane_tick(v34dx_t *p)
+{
+    v34_rx_t *x = &p->up.vrx;
+    int ok;
+    if (!p->sane_on) return;
+    if (!p->up.rx_ready || p->in_reneg) { p->sane_on = 0; return; }
+    if (p->up.q_bad || p->find.on) { sane_start(p); return; }       /* disturbed again: from its end */
+    if ((int32_t)(x->frames - p->sane_f) <= 0) { x->hf_n = 0; x->hf_cost[0] = x->hf_cost[1] = 0; p->sane_sh = x->shell_errors; return; }
+    if ((ok = v34_rx_inversions(x)) < 0) return;
+    /* out of step by other than whole half data frames, it is garbage alike
+     * everywhere, and the shell mapper cannot have sent it */
+    if ((x->shell_errors - p->sane_sh) * SANE_SHELL > x->frames - p->sane_fr) ok = 0;
+    p->sane_sh = x->shell_errors; p->sane_fr = x->frames;
+    if (ok) { if (++p->sane_ok >= 2) p->sane_on = 0; return; }
+    if (++p->sane_bad < 2) return;
+#ifdef P34D_TRACE
+    printf("          V.34 decoding out of step: renegotiate\n");
+#endif
+    p->sane_on = 0;
+    find_start(p);
+    p->find_rn = 1; p->find_resent = 0;
+    neg_reset(p);
+    stopped(p, DX_BY_NEAR, DX_WHY_SNR_STEP);
+    start_reneg_tx(p);
+}
+
+/* not found, or not in time */
+static void find_fail(v34dx_t *p, int32_t now)
+{
+    int b1 = p->in_reneg && p->b1_bad, moved = p->find_moved;
+    if (p->in_reneg && !b1) return;             /* its B1 will say */
+    find_stop(p);
+    if (b1) retrain(p, WHY_OURS, DX_WHY_B1);
+    else if (p->steps.barred || (!moved && (p->steps.hold || !p->find_step))) lower_rate(p, now);
+    else step_retrain(p);
+}
+
+/* The echo is where it was, or too quiet to matter: noise, or a jump in what we
+ * receive, which costs the receiver its lock. A renegotiation finds that again,
+ * at the rate it had; noise that is still there fails its B1, and the next one
+ * is at the rate that leaves. */
+static void find_stayed(v34dx_t *p, int32_t now)
+{
+    int b1 = p->in_reneg && p->b1_bad, tries = p->find_tries;
+    find_stop(p);
+    p->find_noise = 1;                          /* should B1 fail */
+    p->find_tries = tries;
+    if (p->in_reneg && !b1) return;
+    p->find_tries++;
+    if (tries > FIND_TRIES) { retrain(p, WHY_OURS, DX_WHY_B1); return; }
+    neg_reset(p);
+    if (b1 || !p->find_step) { lower_rate(p, now); return; }
+    stopped(p, DX_BY_NEAR, DX_WHY_SNR_STEP);
+    start_reneg_tx(p);
+}
+
+/* B1 of a renegotiation has failed */
+static void find_b1_bad(v34dx_t *p)
+{
+    if (p->find.on) {                           /* what the search finds from now on decides; has it */
+        p->find_noise = 0;                      /* moved the canceller already, the training came too soon */
+        find_begin(p, p->find_far, 0);
+        if (p->find_moved) resume(p);
+        return;
+    }
+    if (!p->find_noise) { retrain(p, WHY_OURS, DX_WHY_B1); return; }
+    find_stayed(p, probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1));
+}
+
+/* The search can end in data mode, before rate_down or while it waits
+ * (find_wait); during a renegotiation; or after one whose B1 failed (b1_bad:
+ * the far end is in data mode, we hear nothing of it yet). */
+static void find_tick(v34dx_t *p)
+{
+    int32_t n = p->find.n, now, noise;
+    int b1 = p->in_reneg && p->b1_bad, wait = p->find_wait && !p->in_reneg, this_one, other, v = ECF_STAYED, d, late;
+    if (!p->find.on) return;
+    if (p->up.rx_ready && !p->in_reneg && !wait && !p->find_moved && p->up.q_bad == 0) { find_stop(p); sane_start(p); return; }
+    if (n == 0 || n % FIND_EVERY != 0 || p->find.pos + 1 != p->find.upto) return;
+    now = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
+    late = clk_diff(p->now, p->find_t0) > FIND_TOTAL;
+    /* an echo too quiet to be this error has not moved, whatever it did */
+    noise = error_power(p, p->up.rx.mse);
+    this_one = p->find_moved || ecfind_power(&p->find) * 4 >= noise;       /* (echo_matters, as it was heard) */
+    other = !p->find_2nd && !p->find_moved
+         && (p->find_far ? echo_matters(&p->ec, noise) : p->far_on && echo_matters(&p->fec, noise));
+    if (p->find_moved && !p->in_reneg && p->ph_n == -PH_OFF && p->up.q_bad == 0) {
+        if (++p->find_good >= FIND_GOOD) { find_stop(p); sane_start(p); return; }       /* the data is good again */
+    } else p->find_good = 0;
+    if (this_one) v = ecfind_verdict(&p->find, &d);
+    if (v == ECF_MOVED && !late && find_move(p, d) == 0) return;
+    if (late || (v != ECF_STAYED && n >= FIND_MAX)) { find_fail(p, now); return; }
+    if (v != ECF_STAYED || p->ph_n != -PH_OFF) return;
+    if (p->find_moved) {
+        if (p->in_reneg && !b1) find_begin(p, p->find_far, 0);              /* watch on, through it */
+        else if (!b1 && p->up.q_bad == 0) ;                                  /* (good so far) */
+        else if ((p->find_settle || b1) && p->find_tries < FIND_TRIES) find_reneg(p);
+        else find_fail(p, now);
+        return;
+    }
+    if (p->in_reneg && !b1) {                       /* so far; from here on */
+        p->find_noise = 1;
+        find_begin(p, p->find_far, 0);
+        return;
+    }
+    if (other) {
+        p->find_2nd = 1;
+        find_begin(p, !p->find_far, 0);
+        return;
+    }
+    if (b1 || wait) find_stayed(p, now);                                    /* (else rate_down's to say) */
+}
+
+/* A renegotiation of ours after a move: the far end answers our S within a
+ * round trip and a little, or has not heard it (its receiver had a jump too) */
+#define FIND_RN_MS 500
+static void find_rn_tick(v34dx_t *p)
+{
+    if (!p->find_rn || !p->in_reneg || p->rxmode != RX_DATA || p->b1_bad
+        || (p->state != DX_P4_TRN && p->state != DX_P4_MP)) return;
+    if (clk_diff(p->now, p->t_neg) < MS(FIND_RN_MS) + p->ecd.delay + p->cfg.rtd || p->find_resent >= FIND_RESEND) return;
+    p->find_resent++;
+    neg_reset(p);
     start_reneg_tx(p);
 }
 
@@ -525,11 +874,14 @@ static void s_heard(v34dx_t *p)
         printf("          V.34 far end renegotiates: SNR now %d, at training %d, rate's limit %d (0.1 dB)\n",
                probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1), (int)p->snr_db10, probe_db10(65536, p->up.mse_limit));
 #endif
+    if (p->state == DX_DATA) find_start(p);
     reneg_begin(p);
     sres_resume(&p->sres);
     p->rxmode = RX_SRES;
     /* (else its answer to our own S) */
     if (p->state == DX_DATA) { stopped(p, DX_BY_FAR, DX_WHY_ASKED); enter(p, DX_RN_S); }
+    /* too late to be that: it did not hear ours, and has begun its own */
+    else if (p->find_rn && clk_diff(p->now, p->t_neg) > MS(FIND_RN_MS) + p->ecd.delay + p->cfg.rtd) enter(p, DX_RN_S);
 }
 
 /* ---- echo: delay search and training during the TRN of Phase 3 ---- */
@@ -651,9 +1003,7 @@ static void rx_symbol(v34dx_t *p)
         }
         break;
     case RX_DATA: {
-#ifdef P34D_TRACE
         int was_ready = p->up.rx_ready;
-#endif
         /* the watches are off during a renegotiation */
         int ev = v34up_data(&p->up, !p->in_reneg, !p->in_reneg);
 #ifdef P34D_TRACE
@@ -662,11 +1012,20 @@ static void rx_symbol(v34dx_t *p)
 #endif
         if (p->up.rx_ready && !p->in_reneg && r->mse <= p->up.mse_limit)
             p->mse_ref += ((r->mse << 12) - p->mse_ref) >> 12;
+        if (p->up.rx_ready && !p->in_reneg && p->up.q_bad == FIND_FROM) find_start(p);
+        if (p->cfg.echo_recovery == DX_ECHO_SEARCH) {
+            if (p->up.rx_ready && !p->in_reneg && p->up.q_bad == 0 && !p->find.on) keep(p);
+            resume_point(p);
+            if (!was_ready && p->up.rx_ready) ev = V34UP_NONE;     /* (resumed) */
+            if (!p->in_reneg) sane_tick(p);
+        }
         switch (ev) {
         case V34UP_B1_BAD:
             /* in a renegotiation (the far end's can come before our
              * rate_down sees a step): what failed is our training, not the line */
-            if (p->in_reneg && p->cfg.echo_recovery) retrain(p, WHY_OURS, DX_WHY_B1);
+            if (p->b1_bad) break;       /* (said on every symbol) */
+            p->b1_bad = 1;
+            if (p->in_reneg && p->cfg.echo_recovery) find_b1_bad(p);
             else fail(p, DX_ERR_B1);
             break;
         case V34UP_DEAD:   retrain(p, WHY_RX_LOST, DX_WHY_NO_SIGNAL); break;
@@ -686,7 +1045,7 @@ static void rx_symbol(v34dx_t *p)
 
 int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
 {
-    int16_t y, x;
+    int16_t y, x, x1;
     int32_t lim;
 
     p->now++; p->t++;
@@ -709,11 +1068,15 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
 #endif
     if (p->far_on) {
         /* both learn from what is left after both */
-        x = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, -1);
-        x = ec_tick(&p->fec, ecdly_ref(&p->ecd, p->far_back), x, p->ec_mu);
+        x1 = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, -1);
+        x = ec_tick(&p->fec, ecdly_ref(&p->ecd, p->far_back), x1, p->ec_mu);
         ec_adapt(&p->ec, x, p->ec_mu);
     } else {
-        x = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
+        x = x1 = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
+    }
+    if (p->cfg.echo_recovery == DX_ECHO_SEARCH && p->state >= DX_P4_TRN) {
+        int32_t e = p->find_far ? x1 - x : rxs - x1;
+        ecfind_put(&p->find, e, x + e);
     }
     ecdly_next(&p->ecd);
     p->pw_in += ((int32_t)rxs * rxs - p->pw_in) >> 8;
@@ -730,6 +1093,9 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
             if (p->sdet.present >= SDET_PRESENT) s_heard(p);
         }
     }
+    find_tick(p);
+    find_rn_tick(p);
+    if (p->state == DX_FAILED || p->state == DX_RETRAIN) return y;
     /* the far modem's retrain tone; not during our cleardown, which goes on
      * to its own end (DX_ERR_HANGUP) */
     if (p->state >= DX_P4_TRN && !p->clearing && tonedet_tick(&p->tone, x)) { retrain(p, 0, DX_WHY_ASKED); return y; }
@@ -795,7 +1161,8 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
     case DX_P4_MP:
     case DX_P4_E:
         /* 11.4.2.x.2: E (and here B1 too) within 2500 ms and three round trips */
-        lim = p->in_reneg ? MS(T_RENEG_MS) : MS(T_PHASE4_MS) + 3 * p->cfg.rtd;
+        lim = !p->in_reneg ? MS(T_PHASE4_MS) + 3 * p->cfg.rtd
+            : !p->b1_bad && (p->find.on || p->find_rn || p->find_noise) ? MS(T_FIND_MS) + 3 * p->cfg.rtd : MS(T_RENEG_MS);
         if (clk_diff(p->now, p->t_neg) > lim) {
             /* our cleardown's time-out ends it as itself, not as a retrain */
             if (p->clearing) fail(p, DX_ERR_HANGUP); else retrain(p, 1, DX_WHY_TIMEOUT);
@@ -813,6 +1180,8 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
             if (p->in_reneg) p->n_reneg++;
             p->in_reneg = 0;
             if (p->steps.pending) step_judge(p);
+            find_stop(p);
+            p->find_far = p->far_on && echo_matters(&p->fec, error_power(p, p->up.mse_limit));     /* (likely: its history then goes back) */
             enter(p, DX_DATA);
         }
         break;
@@ -843,6 +1212,7 @@ int v34dx_cleardown(v34dx_t *p)
 {
     if (p->state != DX_DATA) return -1;
     p->clearing = 1;
+    find_stop(p);
     stopped(p, DX_BY_NEAR, DX_WHY_CLEARDOWN);
     start_reneg_tx(p);
     return 0;

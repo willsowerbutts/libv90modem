@@ -277,12 +277,20 @@ typedef enum {
     V90M_ECHO_RENEGOTIATE = 0,  /* renegotiate to a lower rate, as 0.6 did: the cancellers are
                                    trained again only if the far end retrains. For lines whose
                                    echo cannot move */
-    V90M_ECHO_RETRAIN           /* retrain (some 8 s), also when a renegotiation's training
+    V90M_ECHO_RETRAIN,          /* retrain (some 8 s), also when a renegotiation's training
                                    fails (which would end the call). For paths whose echo can
                                    move. A retrain that finds it where it was holds the next
                                    off for 1 minute, doubling up to 16. Answering, also when
                                    the SNR has stayed 6 dB or more below the call's best, and
                                    too low for the rate it gave, for 30 s. */
+    V90M_ECHO_SEARCH            /* search for where the echo is now, up to 40 ms either way and
+                                   over 0.2 to 2 s, move its canceller there and put the receiver
+                                   back as it was, all without a word to the far end: some 1 s of
+                                   bad data. A packet lost on its way to us moves the echo too,
+                                   and is made up for. With the echo where it was (noise), a
+                                   renegotiation, at a lower rate if need be. Where that does not
+                                   do, as V90M_ECHO_RETRAIN. While it searches, some 22 M ARMv5
+                                   instructions a second more */
 } v90m_echo_recovery;
 
 #define V90M_TX_LEVEL_MAX 16384     /* v90m_cfg.tx_level: x 181/128 (the tones' peak) fits 16 bits */
@@ -329,7 +337,7 @@ typedef struct {
                                        Calling V.90 / V.92: never measured, used as given, 0 .. 511
                                        (-1 is taken as 0, more as 511) */
     v90m_echo_recovery echo_recovery; /* V.34, either role; V90M_EINVAL if none of them.
-                                       Default V90M_ECHO_RETRAIN */
+                                       Default V90M_ECHO_SEARCH */
     v90m_getbit_fn getbit;
     v90m_putbit_fn putbit;
     v90m_event_fn  on_event;        /* may be NULL: poll v90m_get_state() instead */
@@ -341,7 +349,7 @@ typedef struct {
  * struct of the caller's (nothing allocated at all): upper bounds of
  * v90m_mem_size() and the others for this version, on every platform. They
  * change with the version; the init functions check the length given. */
-#define V90M_MEM_SIZE        (108u * 1024u)
+#define V90M_MEM_SIZE        (120u * 1024u)
 #define V90M_EC_MEM_SIZE     (50u * 1024u)
 #define V90M_ASYNC_MEM_SIZE  2048u
 /* alignment for that memory:  union { v90m_align a; uint8_t b[V90M_MEM_SIZE]; } mem; */
@@ -465,10 +473,10 @@ typedef enum {
     V90M_STOP_ASKED,            /* near end: v90m_retrain */
     V90M_STOP_CLEARDOWN,        /* near end: v90m_cleardown */
     V90M_STOP_SNR_DECLINED,     /* near end: the rate needs a better signal than we receive */
-    V90M_STOP_SNR_STEP,         /* near end: the same, fallen in a step (V90M_ECHO_RETRAIN) */
-    V90M_STOP_SNR_LOW,          /* near end: well below the call's best for long (V90M_ECHO_RETRAIN) */
+    V90M_STOP_SNR_STEP,         /* near end: the same, fallen in a step (V90M_ECHO_RETRAIN, _SEARCH) */
+    V90M_STOP_SNR_LOW,          /* near end: well below the call's best for long (V90M_ECHO_RETRAIN, _SEARCH) */
     V90M_STOP_NO_SIGNAL,        /* near end: nothing is being received */
-    V90M_STOP_B1,               /* near end: a renegotiation's training failed (V90M_ECHO_RETRAIN) */
+    V90M_STOP_B1,               /* near end: a renegotiation's training failed (V90M_ECHO_RETRAIN, _SEARCH) */
     V90M_STOP_TIMEOUT           /* near end: training did not complete in time */
 } v90m_stop;
 

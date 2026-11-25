@@ -111,7 +111,7 @@ void v90m_cfg_default(v90m_cfg *cfg)
     cfg->modulations = V90M_MOD_DEFAULT;
     cfg->tx_level = 3000;
     cfg->echo_delay = -1;
-    cfg->echo_recovery = V90M_ECHO_RETRAIN;
+    cfg->echo_recovery = V90M_ECHO_SEARCH;
 }
 
 static int check_cfg(const v90m_cfg *c)
@@ -119,7 +119,7 @@ static int check_cfg(const v90m_cfg *c)
     if (c->role != V90M_ROLE_ANSWER && c->role != V90M_ROLE_ORIGINATE) return V90M_EINVAL;
     if (c->modulations & ~(V90M_MOD_ALL | V90M_OPTS)) return V90M_EINVAL;
     if (c->max_tx_code < 0 || c->max_tx_code > 31 || c->tx_level < 0 || c->tx_level > V90M_TX_LEVEL_MAX
-        || c->max_down_bps < 0 || c->max_up_bps < 0 || c->echo_delay < -1 || (int)c->echo_recovery < 0 || (int)c->echo_recovery > V90M_ECHO_RETRAIN)
+        || c->max_down_bps < 0 || c->max_up_bps < 0 || c->echo_delay < -1 || (int)c->echo_recovery < 0 || (int)c->echo_recovery > V90M_ECHO_SEARCH)
         return V90M_EINVAL;
     if (!(c->modulations & V90M_MOD_ALL)) return V90M_EINVAL;
     /* V.92 is V.90's start-up with PCM upstream on top, in either role */

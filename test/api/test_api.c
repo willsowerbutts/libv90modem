@@ -40,7 +40,7 @@ static void test_cfg(void)
     v90m_cfg_default(&c);
     CHECK_EQ_I(c.role, V90M_ROLE_ANSWER);
     CHECK_EQ_I(c.tx_level, 3000);
-    CHECK_EQ_I(c.echo_delay, -1); CHECK_EQ_I(c.echo_recovery, V90M_ECHO_RETRAIN);
+    CHECK_EQ_I(c.echo_delay, -1); CHECK_EQ_I(c.echo_recovery, V90M_ECHO_SEARCH);
     CHECK(c.modulations & V90M_MOD_V90);
     CHECK(!(c.modulations & V90M_MOD_V92));
 
@@ -210,19 +210,19 @@ static void test_cfg(void)
     {
         /* pinned: what v90d sizes its buffers by. The answerer's state sets
          * it (K56flex's lives in its union); the caller's engines share
-         * memory since 0.6.0, at least 12000 octets less than 0.5.0's.
+         * memory since 0.6.0, less than 0.5.0's.
          * Pinned on x86-64 and 32-bit ARM only; elsewhere both checks hold
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 106480, was = 118824;
+        size_t expect = 116808, was = 118824;
 #elif defined(__arm__)
-        size_t expect = 106176, was = 118512;
+        size_t expect = 116504, was = 118512;
 #else
-        size_t expect = v90m_mem_size(), was = expect + 12000;
+        size_t expect = v90m_mem_size(), was = expect;
 #endif
         CHECK(v90m_mem_size() == expect);
-        CHECK(v90m_mem_size() <= was - 12000);
+        CHECK(v90m_mem_size() <= was);
     }
     CHECK(v90m_ec_mem_size() <= V90M_EC_MEM_SIZE);
     CHECK(v90m_async_mem_size() <= V90M_ASYNC_MEM_SIZE);

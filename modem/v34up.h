@@ -39,6 +39,7 @@ typedef struct {
     int32_t      quiet;         /* symbols without signal in data mode */
     int64_t      zpw;           /* smoothed |z|^2 */
     int32_t      q_dead, q_bad; /* symbols in a row above -9 dB; above mse_limit */
+    int32_t      hold;          /* data mode: decide, but adapt nothing (the owner's) */
     int32_t      mse_limit;     /* receiver error above which the rate is too high */
     int32_t      gain;          /* data mode: v34_gain_q14 of the constellation */
     v34_params_t par;
