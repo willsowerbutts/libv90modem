@@ -27,6 +27,9 @@ Added (both roles):
 Added (answering role):
 - `v90m_stats.ec_*` (appended): V.34's echo cancellers, in data mode.
 
+Added (tools):
+- `v90m-replay -V` (V.90 not offered); recordings up to 3 hours.
+
 ## 0.7.4 (2026-11-27)
 
 V.92 Quick Connect for the answering side, and an ACK(1) fix in V.8bis.
