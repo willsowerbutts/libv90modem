@@ -40,9 +40,12 @@ typedef struct {
     double q_before, q_after;           /* v34_rx_quality in units^2 */
     unsigned long shell_before, shell_after, frames_after;
     unsigned long reseeds;
+    int inv, inv_n;                     /* v34_rx_inversions() since: 1s, of so many */
+    unsigned long errs_late;            /* errors from 200 symbols past the event on */
 } result_t;
 
-/* kind 0: burst of `len` garbage symbols; kind 1: `len` symbols dropped */
+/* kind 0: burst of `len` garbage symbols; kind 1: `len` symbols dropped; 2:
+ * dropped, and v34_rx_skip() told; 3: the same len, from a sequence repeated */
 static result_t disturb(unsigned S, unsigned R, const int16_t h[3][2], int kind, unsigned len,
                         double esn0_db)
 {
@@ -50,6 +53,7 @@ static result_t disturb(unsigned S, unsigned R, const int16_t h[3][2], int kind,
     ones_src_t src;
     pos_sink_t sink;
     result_t res;
+    static v34_pt_t keep[256];
     double sigma, bits_per_sym;
     unsigned long n, frames_before, bits_at_event;
 
@@ -78,6 +82,10 @@ static result_t disturb(unsigned S, unsigned R, const int16_t h[3][2], int kind,
     for (n = 0; n < len; n++) {
         v34_pt_t x, g;
         v34_tx_symbol(&tx, &x, NULL);
+        if (kind == 3) {                /* the encoder stays; the decoder sees them twice */
+            v34_rx_put(&rx, tu_add_noise(x, sigma), NULL);
+            if (n < 256) keep[n] = x;
+        }
         if (kind == 0) {
             g.re = (int16_t)lrint((2 * tu_uniform() - 1) * p.ymax * V34_ONE);
             g.im = (int16_t)lrint((2 * tu_uniform() - 1) * p.ymax * V34_ONE);
@@ -85,11 +93,21 @@ static result_t disturb(unsigned S, unsigned R, const int16_t h[3][2], int kind,
         }
     }
     bits_at_event = src.n;
+    if (kind == 2) v34_rx_skip(&rx, (int32_t)len);
+    if (kind == 3) {
+        for (n = 0; n < len; n++) v34_rx_put(&rx, tu_add_noise(keep[n], sigma), NULL);
+        v34_rx_skip(&rx, -(int32_t)len);
+    }
+    res.inv = res.inv_n = 0; rx.hf_n = 0; rx.hf_cost[0] = rx.hf_cost[1] = 0; res.errs_late = 0;
     for (n = 0; n < POST; n++) {
         v34_pt_t x;
+        int ok;
         v34_tx_symbol(&tx, &x, NULL);
         v34_rx_put(&rx, tu_add_noise(x, sigma), NULL);
+        if (n == 200) { rx.hf_n = 0; rx.hf_cost[0] = rx.hf_cost[1] = 0; res.errs_late = sink.errs; }
+        if (n > 200 && (ok = v34_rx_inversions(&rx)) >= 0) { res.inv_n++; res.inv += ok; }
     }
+    res.errs_late = sink.errs - res.errs_late;
     res.errs = sink.errs;
     res.bits_after = (unsigned long)(POST * bits_per_sym);
     /* a slip removes bits from the stream, so positions only mean something
@@ -162,6 +180,27 @@ int main(void)
                  * which costs an error event at 6 of the 14 half frames */
                 CHECK(ber > 0.001 && ber < 0.1);
             }
+        }
+    }
+    /* ---- lost or repeated symbols, and told: v34_rx_skip(). Data again, and
+     * without it v34_rx_inversions() says that it is not ---- */
+    printf("  the same told of (v34_rx_skip): errors from 200 symbols on; v34_rx_inversions told / not told\n");
+    {
+        static const struct { unsigned S, R, len; } cs[] = {
+            { 3200, 28800, 64 }, { 3200, 28800, 32 }, { 3200, 28800, 8 }, { 3200, 28800, 2 }, { 3200, 28800, 128 }, { 3200, 31200, 64 },
+            { 3200, 16800, 64 }, { 3000, 26400, 60 }, { 3000, 28800, 120 }, { 3000, 24000, 2 }, { 2400, 19200, 48 }, { 3200, 4800, 64 } };
+        for (unsigned i = 0; i < sizeof cs / sizeof cs[0]; i++) {
+            double snr = cs[i].R >= 26400 ? 36.0 : cs[i].R == 4800 ? 14.0 : 30.0;
+            result_t t, u;
+            r = disturb(cs[i].S, cs[i].R, NULL, 1, cs[i].len, snr);
+            t = disturb(cs[i].S, cs[i].R, NULL, 2, cs[i].len, snr);
+            u = disturb(cs[i].S, cs[i].R, NULL, 3, cs[i].len, snr);
+            printf("    %u/%-5u  %4u  lost %lu, repeated %lu (not told %lu); %d of %d, %d of %d / %d of %d\n", cs[i].S, cs[i].R, cs[i].len,
+                   t.errs_late, u.errs_late, r.errs_late, t.inv, t.inv_n, u.inv, u.inv_n, r.inv, r.inv_n);
+            CHECK_EQ_I(t.errs_late, 0); CHECK_EQ_I(u.errs_late, 0);
+            if (cs[i].R != 4800) CHECK(r.errs_late > 0);       /* (at 4800 a slip by 8 symbols costs nothing) */
+            CHECK(t.inv_n > 0); CHECK_EQ_I(t.inv, t.inv_n); CHECK_EQ_I(u.inv, u.inv_n);
+            if (cs[i].R != 4800) CHECK_EQ_I(r.inv, 0);
         }
     }
     T_REPORT("test_resync");

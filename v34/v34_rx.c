@@ -584,11 +584,15 @@ static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
     uint8_t bpair[32];
     const uint32_t *m1 = rx->m1, *pm = rx->pm;
     const unsigned ns = p->nstates, nk = rx->nkeys, nlab = rx->nlab, npairs = rx->npairs;
-    unsigned i, t, v0 = 0, bs = 0;
+    unsigned i, t, v0 = 0, bs = 0, at;
 
     /* superframe bit inversion at the start of each half data frame */
-    if (rx->m_in == 0)
+    if (rx->m_in == 0) {
         v0 = v34_v0(p->map.J, rx->half_in);
+        if (rx->hf_n < 0xffff)
+            rx->hf_n++;
+    }
+    at = rx->m_in;
     if (++rx->m_in == 2u * p->map.P) {
         rx->m_in = 0;
         if (++rx->half_in == 2u * p->map.J)
@@ -622,6 +626,10 @@ static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
      * path just cost. Smooth it (Q4, time constant 64 4D symbols). */
     if (best > V34_M_MAX)
         best = V34_M_MAX;
+    if (4 * at < 2u * p->map.P)
+        rx->hf_cost[0] += best;
+    else if (at >= p->map.P)
+        rx->hf_cost[1] += best;
     rx->err_avg = (uint32_t)((int32_t)rx->err_avg +
                              (((int32_t)(best << 4) - (int32_t)rx->err_avg) >> 6));
 
@@ -903,6 +911,31 @@ void v34_rx_flush_before(v34_rx_t *rx, unsigned n)
     }
     for (; c > 0; c--)
         rx_decide(rx, bs, idx, c);
+}
+
+int v34_rx_inversions(v34_rx_t *rx)
+{
+    int ok;
+    if (rx->hf_n < V34_HF_MIN)
+        return -1;
+    /* the second half has twice the symbols of the first quarter: at the same
+     * cost each, 8 : 16 */
+    ok = (uint64_t)rx->hf_cost[0] * 16 <= (uint64_t)rx->hf_cost[1] * 9;
+    rx->hf_cost[0] = rx->hf_cost[1] = 0;
+    rx->hf_n = 0;
+    return ok;
+}
+
+void v34_rx_skip(v34_rx_t *rx, int32_t n)
+{
+    const int32_t half = 2 * rx->p->map.P, super = 2 * rx->p->map.J * half, data = 2 * half;
+    int32_t in = rx->half_in * half + rx->m_in, out = 4 * rx->mf + rx->j, d = n / 2;
+
+    in = ((in + d) % super + super) % super;
+    out = ((out + d) % data + data) % data;
+    rx->half_in = (uint8_t)(in / half); rx->m_in = (uint16_t)(in % half);
+    rx->mf = (uint8_t)(out / 4); rx->j = (uint8_t)(out % 4);
+    rx->swc = (uint8_t)(rx->mf * rx->p->map.r % rx->p->map.P);
 }
 
 uint32_t v34_rx_quality(const v34_rx_t *rx)

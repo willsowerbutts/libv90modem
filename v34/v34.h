@@ -356,6 +356,10 @@ typedef struct {
                                 errors, or lost mapping frame alignment */
     uint32_t  reseeds;       /* times the inverse precoder was re-anchored
                                 on the received signal (precoding only) */
+    uint32_t  hf_cost[2];    /* what the decoded path cost in the first quarter of the half
+                                data frames, where a bit inversion is, and in their second
+                                half, over hf_n of them (v34_rx_inversions) */
+    uint16_t  hf_n;
     uint32_t  err_avg;       /* smoothed winning-path metric per 4D symbol,
                                 see v34_rx_quality() */
 } v34_rx_t;
@@ -380,6 +384,21 @@ void v34_rx_put(v34_rx_t *rx, v34_pt_t xhat, v34_pt_t *tent);
 /* Same, for a receiver that does its own whitening and hands over an
  * estimate of y(n) directly. tent receives the nearest valid y point. */
 void v34_rx_put_y(v34_rx_t *rx, v34_pt_t yhat, v34_pt_t *tent);
+
+/* The input has skipped n symbols (n < 0: repeated), even: the places in the
+ * mapping, data and superframe that the decoder counts go on by as many. What
+ * was in it and what came meanwhile is lost; the rest flushes by itself. Once
+ * B1 is past. */
+void v34_rx_skip(v34_rx_t *rx, int32_t n);
+
+/* Are the bit inversions where the decoder expects them? Over the half data
+ * frames since the last answer, V34_HF_MIN or more: 1, or 0 when the symbols
+ * after their starts cost an eighth more than the rest; -1: too few yet. An
+ * inversion missed or imagined is a wrong branch of the trellis, which no
+ * codeword but a few shows; nor is the rest of the frame where it was, when
+ * symbols have slipped. */
+#define V34_HF_MIN 64
+int v34_rx_inversions(v34_rx_t *rx);
 
 #ifdef V34_TEST_API     /* v34/test only (v34/Makefile defines it) */
 /* Diagnostic: on != 0 bypasses the trellis decoder, every symbol is decided

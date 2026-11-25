@@ -259,7 +259,11 @@ units^2, or better relative to its settled value) and the rate of
 `shell_errors` per `frames`, and recover the way V.34 does, by a retrain or
 rate renegotiation, which ends with a new B1 and a new `v34_rx_init()`.
 `b1_errors` out of `b1_bits` tells whether the start was right. There is no
-superframe (bit inversion) search in this library.
+superframe (bit inversion) search in this library. Where the owner knows how
+many symbols were lost or repeated (an even number), `v34_rx_skip()` moves the
+decoder's counters by as many, and the data is right again some 100 symbols
+later; `v34_rx_inversions()` says within 1.3 s (64 half data frames) whether
+they are right, from what the decoded path costs where the bit inversions are.
 
 ## Cost
 
@@ -325,7 +329,7 @@ A server that dictates the trellis in its MP should ask for 16 states: the
 * **MP, CP, INFO, E sequence contents.** Only the modulation (J-type
   modulator and demodulator); the bit formats and CRCs are not here.
 * **Detection of S, S-bar, PP.** Not here by design.
-* **Superframe or frame resynchronisation.** None, see above.
+* **Superframe or frame resynchronisation.** None but `v34_rx_skip()`, see above.
 * **Interoperability.** Nothing was tested against an independent V.34
   implementation or a real modem. The encoder and decoder agree with each
   other and with hand-derived vectors for the shell mapper, mapper,

@@ -18,4 +18,17 @@
     3000/19200     8  0.160      0.160 -> 0.191                      538 of 5000
     3200/4800      1  0.498      0.066 -> 0.449                      0 of 5000
     3200/4800      2  0.004      0.066 -> 0.152                      0 of 5000
-test_resync: 76 checks, 0 failures
+  the same told of (v34_rx_skip): errors from 200 symbols on; v34_rx_inversions told / not told
+    3200/28800    64  lost 0, repeated 0 (not told 3047); 9 of 9, 9 of 9 / 0 of 9
+    3200/28800    32  lost 0, repeated 0 (not told 17876); 9 of 9, 9 of 9 / 0 of 9
+    3200/28800     8  lost 0, repeated 0 (not told 17869); 9 of 9, 9 of 9 / 0 of 9
+    3200/28800     2  lost 0, repeated 0 (not told 155189); 9 of 9, 9 of 9 / 0 of 9
+    3200/28800   128  lost 0, repeated 0 (not told 4625); 9 of 9, 9 of 9 / 0 of 9
+    3200/31200    64  lost 0, repeated 0 (not told 2701); 9 of 9, 9 of 9 / 0 of 9
+    3200/16800    64  lost 0, repeated 0 (not told 4263); 9 of 9, 9 of 9 / 0 of 9
+    3000/26400    60  lost 0, repeated 0 (not told 174796); 10 of 10, 10 of 10 / 0 of 10
+    3000/28800   120  lost 0, repeated 0 (not told 4048); 10 of 10, 10 of 10 / 0 of 10
+    3000/24000     2  lost 0, repeated 0 (not told 150087); 10 of 10, 10 of 10 / 0 of 10
+    2400/19200    48  lost 0, repeated 0 (not told 4355); 12 of 12, 12 of 12 / 0 of 12
+    3200/4800     64  lost 0, repeated 0 (not told 0); 9 of 9, 9 of 9 / 0 of 9
+test_resync: 230 checks, 0 failures
