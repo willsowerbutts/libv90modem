@@ -480,6 +480,7 @@ int16_t orig_tick(orig_t *o, int16_t rx)
              * Phase 2's own or a first S that never came */
             ev_retrains(o, o->e.v34.retrains, o->e.v34.retrains_ours,
                         o->e.v34.state != V34O_TRAINING && o->e.v34.dx.state == DX_RETRAIN ? o->e.v34.dx.retrain_ours : WHY_OURS);
+        if (o->connected) v34dx_stop_take(&o->e.v34.dx, &o->v34_stop);
         if (o->e.v34.state == V34O_ENDED) { fail(o, v34_end(o)); tx = 0; break; }   /* carrier loss included */
         if (o->e.v34.state == V34O_DATA) {
             /* also after a rate renegotiation or a retrain */

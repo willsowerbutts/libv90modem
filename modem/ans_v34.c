@@ -57,6 +57,7 @@ static int16_t tick(answer_t *a, int16_t rx)
     /* the limit counts retrains for a step too: leave one to whoever needs it */
     a->v34.dx.steps.barred = a->v34.from_v90 && a->rt_recent >= ans_rt_v90.limit - 1;
     tx = v34ans_tick(&a->v34, rx);
+    if (a->connected) v34dx_stop_take(&a->v34.dx, &a->v34_stop);
     if (a->v34.from_v90) {
         /* the caller chose V.34 in INFO1a: a retrain is Phase 2 of V.90
          * again, whoever began it (V.90 9.2.1.1.8), with the silence and
