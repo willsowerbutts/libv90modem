@@ -32,6 +32,10 @@ int16_t v34dx_trace_tx(int16_t y);
 #define CLEAR_MPS      6        /* MP sequences of a cleardown before we go silent regardless */
 /* is the line still good enough for the rate? (as p34d; v34up.h) */
 #define Q_MARGIN_DB10  30
+#define Q_STEP_DB10    60       /* rate_down, DX_ECHO_RETRAIN: fallen this far, retrain */
+#define STEP_HOLD0     480000   /* a retrain found the echo where it was: no more for 1 min, doubling ... */
+#define STEP_HOLD_MAX  7680000  /* ... up to 16 min */
+#define STEP_MOVED     2        /* samples: an echo that moved less has not moved */
 
 enum { RX_OFF, RX_WAIT_S, RX_KNOWN, RX_SEQ, RX_HOLD, RX_SRES, RX_DATA };
 
@@ -118,6 +122,14 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
         p->state = DX_P3_WAIT_S;
     }
     return 0;
+}
+
+int v34dx_init_next(v34dx_t *p, const v34dx_cfg *cfg)
+{
+    v34dx_steps_t s = p->steps;
+    int r = v34dx_init(p, cfg);
+    p->steps = s;
+    return r;
 }
 
 /* ---- the data signalling rates (11.4.1.1.3, 11.4.1.2.3) ---- */
@@ -369,6 +381,7 @@ static void rx_begin_data(v34dx_t *p)
     c.scrambler = (uint8_t)far_poly(p);
     for (k = 0; k < 3; k++) { c.h[k][0] = p->cfg.ask_h[k][0]; c.h[k][1] = p->cfg.ask_h[k][1]; }
     if (v34up_data_begin(&p->up, &c, put_data, p) != 0) { fail(p, DX_ERR_RATE); return; }
+    p->mse_ref = (p->up.rx.mse > 0 ? p->up.rx.mse : 1) << 12;
     p->rxmode = RX_DATA;
     p->rx_starts++;
     p->seq_mp = 0;
@@ -397,12 +410,71 @@ static void start_reneg_tx(v34dx_t *p)
     p->t_neg = p->now; enter(p, DX_P4_TRN);
 }
 
+/* could the echo of canceller c, uncancelled, be an error of this power?
+ * Within 6 dB: moved, it leaves itself and the model of where it was */
+static int echo_matters(const ec_t *c, int32_t noise)
+{
+    int64_t n = ec_norm(c), one = (int64_t)1 << 42;
+    if (n > one) n = one;
+    return ((n >> 20) * (c->energy / EC_NTAP) >> 22) * 4 >= noise;
+}
+
+static void echo_places(const v34dx_t *p, v34dx_places_t *e)
+{
+    e->near_at = p->ecd.delay + ec_peak(&p->ec);
+    e->near_hi = echo_matters(&p->ec, p->steps.noise);
+    e->far_at = p->far_on ? p->ecd.delay + p->far_back + ec_peak(&p->fec) : -1;
+    e->far_hi = p->far_on && echo_matters(&p->fec, p->steps.noise);
+}
+
+static void step_retrain(v34dx_t *p)
+{
+    int32_t mse = p->up.rx.mse < 65536 ? p->up.rx.mse : 65536;
+    p->steps.noise = (int32_t)((int64_t)p->pw_res * mse >> 16);
+    echo_places(p, &p->steps.at);
+    p->steps.pending = 1;
+    retrain(p, WHY_RX_ERRORS);
+}
+
+/* data mode after step_retrain: had the echo moved? */
+static void step_judge(v34dx_t *p)
+{
+    v34dx_steps_t *s = &p->steps;
+    v34dx_places_t now;
+    int n, f;
+    echo_places(p, &now);
+    n = now.near_at - s->at.near_at; f = now.far_at - s->at.far_at;
+    s->pending = 0;
+    if (((now.near_hi || s->at.near_hi) && (n > STEP_MOVED || n < -STEP_MOVED))
+        || ((now.far_hi || s->at.far_hi) && (f > STEP_MOVED || f < -STEP_MOVED))) {
+        s->wait = 0;
+        return;
+    }
+    s->wait = !s->wait ? STEP_HOLD0 : s->wait > STEP_HOLD_MAX / 2 ? STEP_HOLD_MAX : s->wait * 2;
+    s->hold = s->wait;
+}
+
 /* the receiver's error has been above what the rate needs for a second */
 static void rate_down(v34dx_t *p)
 {
-    int32_t snr = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1) - Q_MARGIN_DB10;
+    int32_t now = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
+    int32_t snr = now - Q_MARGIN_DB10;
     int32_t b10 = (snr - V34UP_SNR0_DB10) * 10 / 30;
     int n = (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400, cur = p->rx_rate / 2400;
+    int32_t was = probe_db10((int64_t)65536 << 12, p->mse_ref > 0 ? p->mse_ref : 1);
+#ifdef P34D_TRACE
+    if (p->cfg.echo_recovery)
+        printf("          V.34 rate_down: SNR now %d, lately %d, at training %d, rate's limit %d (0.1 dB)\n",
+               (int)now, (int)was, (int)p->snr_db10, probe_db10(65536, p->up.mse_limit));
+#endif
+    /* Fallen in a step, not over seconds: the path changed, as when a
+     * jitter buffer takes one more packet and our echo comes a packet
+     * later. Whether it fell fast tells this apart, not how far: where the
+     * SNR lands after our echo moves depends on the echo, not on the rate. */
+    if (p->cfg.echo_recovery && was - now >= Q_STEP_DB10 && !p->steps.hold && !p->steps.barred) {
+        step_retrain(p);
+        return;
+    }
     if (n >= cur) n = cur - 1;
     if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { retrain(p, WHY_RX_ERRORS); return; }
     p->line_n = n;
@@ -419,6 +491,11 @@ static void rate_down(v34dx_t *p)
 static void s_heard(v34dx_t *p)
 {
     if (!v34up_s_flush(&p->up, &p->sdet)) return;
+#ifdef P34D_TRACE
+    if (p->cfg.echo_recovery && p->state == DX_DATA)
+        printf("          V.34 far end renegotiates: SNR now %d, at training %d, rate's limit %d (0.1 dB)\n",
+               probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1), (int)p->snr_db10, probe_db10(65536, p->up.mse_limit));
+#endif
     reneg_begin(p);
     sres_resume(&p->sres);
     p->rxmode = RX_SRES;
@@ -553,8 +630,15 @@ static void rx_symbol(v34dx_t *p)
         if (!was_ready && p->up.rx_ready)
             printf("          V.34 B1 good: %d errors in %d bits, mse %d\n", (int)p->up.vrx.b1_errors, (int)p->up.vrx.b1_bits, (int)r->mse);
 #endif
+        if (p->up.rx_ready && !p->in_reneg && r->mse <= p->up.mse_limit)
+            p->mse_ref += ((r->mse << 12) - p->mse_ref) >> 12;
         switch (ev) {
-        case V34UP_B1_BAD: fail(p, DX_ERR_B1); break;
+        case V34UP_B1_BAD:
+            /* in a renegotiation (the far end's can come before our
+             * rate_down sees a step): what failed is our training, not the line */
+            if (p->in_reneg && p->cfg.echo_recovery) retrain(p, WHY_OURS);
+            else fail(p, DX_ERR_B1);
+            break;
         case V34UP_DEAD:   retrain(p, WHY_RX_LOST); break;
         case V34UP_SLOW:   rate_down(p); break;
         case V34UP_LOST:   fail(p, DX_ERR_CARRIER); break;
@@ -576,6 +660,7 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
     int32_t lim;
 
     p->now++; p->t++;
+    if (p->steps.hold > 0) p->steps.hold--;
     if (p->state == DX_FAILED || p->state == DX_RETRAIN) return 0;
 
     if (v34mod_due(&p->mod)) {
@@ -697,6 +782,7 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
         } else if (p->tx_ready && p->up.rx_ready) {
             if (p->in_reneg) p->n_reneg++;
             p->in_reneg = 0;
+            if (p->steps.pending) step_judge(p);
             enter(p, DX_DATA);
         }
         break;

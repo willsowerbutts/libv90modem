@@ -10,6 +10,16 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+Added (both roles):
+- `v90m_cfg.echo_recovery`, a `v90m_echo_recovery`: what V.34 does when the
+  received SNR falls suddenly in data mode, as when a VoIP jitter buffer
+  moves our echo out of the cancellers' reach. `V90M_ECHO_RENEGOTIATE` (0):
+  a lower rate, as before. `V90M_ECHO_RETRAIN`, the default: a retrain, also
+  when a renegotiation's training fails. A retrain that finds the echo where
+  it was holds further ones off for 1 minute, doubling up to 16; nor does it
+  use up the last retrains that a call begun as V.90 has in a row.
+  `v90m-replay -R retrain` sets it; it is `renegotiate` there otherwise.
+
 Added (answering role):
 - `v90m_stats.ec_*` (appended): V.34's echo cancellers, in data mode.
 

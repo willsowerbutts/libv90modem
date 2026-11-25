@@ -127,6 +127,8 @@ static int16_t c_tick(void *u, int16_t rx)
 
 static answer_t A; static caller_t C; static line34_t L; static prbs_t UA, UC;
 
+static int echo_recovery;
+
 static int16_t a_tick(void *u, int16_t rx) { return answer_tick((answer_t *)u, rx); }
 
 static void start(unsigned modes, int max_down, int max_up, int hi_carrier, int preemph, long mute_from, long mute_to)
@@ -138,6 +140,7 @@ static void start(unsigned modes, int max_down, int max_up, int hi_carrier, int 
     memset(&UA, 0, sizeof UA); memset(&UC, 0, sizeof UC); UA.tx = 1; UC.tx = 77;
     memset(&ac, 0, sizeof ac);
     ac.level = 3000; ac.modes = modes; ac.getbit = p_get; ac.putbit = p_put; ac.user = &UA;
+    ac.echo_recovery = echo_recovery;
     answer_init(&A, &ac);
     answer_v90_line(&A, 0, max_down, max_up);
     c_init(&C, &UC, hi_carrier, preemph); line34_init(&L, &lc);
@@ -225,6 +228,27 @@ int main(void)
     run(4000);
     CHECK_EQ_I(C.dx.state, DX_FAILED); CHECK_EQ_I(C.dx.error, DX_ERR_CLEARDOWN);
     CHECK_EQ_I(answer_snr_db10(&A), -1); CHECK_EQ_I(answer_rtd(&A), -1);
+
+    /* ---- DX_ECHO_RETRAIN: noise in bursts 20 s apart, and the hold after
+     * each retrain cleared: every burst would retrain, and the fourth is one
+     * too many in a row. Two are spent, the third is left to whoever needs it ---- */
+    echo_recovery = DX_ECHO_RETRAIN;
+    start(ALL, 0, 0, 0, 0, 0, 0);
+    CHECK_EQ_I(to_data(25000), 1);
+    for (t = 0; t < 5; t++) {
+        run(8000L * 12);
+        A.v34.dx.steps.hold = 0;
+        L.c.noise = 60; run(8000L * 3); L.c.noise = 0;
+        CHECK_EQ_I(to_data(15000), 1);
+        CHECK(A.rt_recent <= 2);
+        if (t == 0) CHECK_EQ_I(A.v34.dx.steps.wait, 480000);     /* it outlived V.90's Phase 2 */
+    }
+    printf("  5 bursts of noise: %d retrains, %d still counted\n", A.retrains, A.rt_recent);
+    CHECK(A.retrains >= 2 && A.retrains <= 3);
+    CHECK_EQ_I(v34dx_retrain(&C.dx), 0);                /* the caller's, the one kept */
+    CHECK_EQ_I(to_data(15000), 1);
+    data_ok("after the bursts and the caller's retrain");
+    echo_recovery = DX_ECHO_RENEGOTIATE;
 
     /* ---- the caller asks for the high carrier and a pre-emphasis filter;
      * rate ceilings; then the caller clears down ---- */

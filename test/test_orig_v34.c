@@ -24,7 +24,7 @@ static int cleared_of(const answer_t *a)
 }
 
 static answer_t A; static orig_t O; static line34_t L; static bend_t UA, UO;
-static int a_mute;
+static int a_mute, echo_recovery;
 
 static int16_t a_tick(void *u, int16_t rx) { int16_t y = answer_tick((answer_t *)u, rx); return a_mute ? 0 : y; }
 static int16_t o_tick(void *u, int16_t rx) { return orig_tick((orig_t *)u, rx); }
@@ -37,11 +37,13 @@ static void start(const line34_cfg *lc, int max_tx, int max_rx, int echo_delay)
     bend_init(&UA, &A.v34.dx, 0xACE1, 0xBEEF1); bend_init(&UO, &O.e.v34.dx, 0xBEEF1, 0xACE1);
     memset(&ac, 0, sizeof ac);
     ac.level = 3000; ac.modes = MODES; ac.getbit = bend_get; ac.putbit = bend_put; ac.user = &UA;
+    ac.echo_recovery = echo_recovery;
     answer_init(&A, &ac);
     answer_v90_line(&A, lc->io_delay, 0, 0);
     memset(&oc, 0, sizeof oc);
     oc.level = 3000; oc.modes = MODES; oc.getbit = bend_get; oc.putbit = bend_put; oc.user = &UO;
     oc.max_tx_bps = max_tx; oc.max_rx_bps = max_rx; oc.echo_delay = echo_delay;
+    oc.echo_recovery = echo_recovery;
     orig_init(&O, &oc);
     line34_init(&L, lc);
     a_mute = 0;
@@ -179,6 +181,7 @@ int main(void)
     if (call_up("good line, renegotiations", &good, 0, 0, 28800)) {
         int was_tx = O.bitrate;
         v34dx_echo_t e;
+        CHECK_EQ_I(A.v34.dx.cfg.echo_recovery, DX_ECHO_RENEGOTIATE); CHECK_EQ_I(O.e.v34.dx.cfg.echo_recovery, DX_ECHO_RENEGOTIATE);   /* off unless asked */
         CHECK_EQ_I(answer_v34_echo(&A, &e), 0);
         printf("  answerer's echo cancellers: %.1f dB in, %.1f dB left; near at %d+%d loss %.1f dB, far at %d+%d loss %.1f dB\n",
                -e.in_db10 / 10.0, -e.res_db10 / 10.0, e.near_delay, e.near_peak, e.near_loss_db10 / 10.0,
@@ -357,6 +360,91 @@ int main(void)
             data_ok(3);
             report("far echo, 290 ms round trip, moved");
         }
+        /* the path towards the caller grows by one 20 ms packet mid-call (a
+         * jitter buffer that took one more), so the echo from the far hybrid
+         * comes 160 samples later than the answerer's far canceller, trained
+         * in Phase 3, looks for it: with DX_ECHO_RETRAIN the answerer
+         * retrains, which trains the cancellers again, rather than
+         * renegotiate down, which does not.
+         * The echo about where an ATA puts it (far_lag): inside the far
+         * canceller's window, so that the call starts as fast as the lab's */
+        lc = good; lc.far_a = 0.06; lc.d_ac = 1160; lc.d_ca = 1160; lc.far_lag = 56;
+        echo_recovery = DX_ECHO_RETRAIN;
+        if (call_up("far echo, 290 ms round trip", &lc, 0, 0, 24000)) {
+            int rx0 = A.rx_bitrate, rtd0 = answer_rtd(&A);
+            CHECK_EQ_I(A.v34.dx.cfg.echo_recovery, DX_ECHO_RETRAIN); CHECK_EQ_I(O.e.v34.dx.cfg.echo_recovery, DX_ECHO_RETRAIN);
+            L.c.d_ac += 160;
+            run(8000L * 3);
+            CHECK_EQ_I(to_data(30000), 1);
+            printf("  path 20 ms longer: answerer %d retrains, %d renegotiations, receives %d bit/s (was %d)\n",
+                   A.retrains, A.v34.dx.n_reneg, A.rx_bitrate, rx0);
+            CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.v34.dx.n_reneg, 0);
+            CHECK(A.rx_bitrate >= rx0 - 2400);
+            CHECK(answer_rtd(&A) >= rtd0 + 150 && answer_rtd(&A) <= rtd0 + 170);   /* measured again */
+            data_ok(3);
+            report("after the retrain");
+        }
+        /* the same step, and the caller renegotiates at once, before the
+         * answerer's own detector sees it (as a real one did): the answerer's
+         * B1 fails, its echo uncancelled, and it retrains rather than end
+         * the call */
+        if (call_up("far echo, the caller renegotiates", &lc, 0, 0, 24000)) {
+            int rx0 = A.rx_bitrate;
+            L.c.d_ac += 160;
+            run(2400);
+            CHECK_EQ_I(orig_renegotiate(&O, 0), 0);
+            run(8000L * 3);
+            CHECK_EQ_I(to_data(30000), 1);
+            printf("  path 20 ms longer, the caller renegotiates: answerer %d retrains, phase %d; receives %d bit/s (was %d)\n",
+                   A.retrains, A.phase, A.rx_bitrate, rx0);
+            CHECK_EQ_I(A.retrains, 1);
+            CHECK(A.rx_bitrate >= rx0 - 2400);
+            data_ok(3);
+            report("after the retrain");
+        }
+        /* the path moves twice, well within a minute: a retrain each time */
+        if (call_up("far echo, the path moves twice", &lc, 0, 0, 24000)) {
+            for (k = 1; k <= 2; k++) {
+                L.c.d_ac += 80;
+                run(8000L * 3);
+                CHECK_EQ_I(to_data(30000), 1);
+                CHECK_EQ_I(A.retrains, k); CHECK_EQ_I(A.v34.dx.n_reneg, 0);
+                CHECK_EQ_I(A.v34.dx.steps.hold, 0); CHECK_EQ_I(A.v34.dx.steps.pending, 0);
+                run(8000L * 8);
+            }
+            data_ok(3);
+            report("after both retrains");
+        }
+        /* a burst of noise, three times: the first retrain finds the echo
+         * where it was, so the second burst, within the minute, renegotiates;
+         * with the minute over, one more retrain, and a hold of two */
+        if (call_up("far echo, bursts of noise", &lc, 0, 0, 24000)) {
+            double was = L.c.noise;
+            run(8000L * 5);
+            for (k = 0; k < 3; k++) {
+                int rx0 = A.rx_bitrate, hold, renegs;
+                if (k == 2) {
+                    A.v34.dx.steps.hold = 0;
+                    CHECK_EQ_I(answer_retrain(&A), 0);          /* back to the full rate */
+                    CHECK_EQ_I(to_data(30000), 1);
+                    run(8000L * 5);
+                    rx0 = A.rx_bitrate;
+                }
+                renegs = A.v34.dx.n_reneg;
+                L.c.noise = 60; run(8000L * 3); L.c.noise = was;
+                CHECK_EQ_I(to_data(30000), 1);
+                hold = A.v34.dx.steps.hold;
+                renegs = A.v34.dx.n_reneg - renegs;
+                printf("  burst %d: answerer %d retrains, %d renegotiations since; receives %d bit/s (was %d); hold %.0f s\n",
+                       k + 1, A.retrains, renegs, A.rx_bitrate, rx0, hold / 8000.0);
+                CHECK_EQ_I(A.retrains, k == 0 ? 1 : k == 1 ? 1 : 3);
+                if (k == 1) CHECK(renegs >= 1);
+                if (k != 1) { CHECK(A.rx_bitrate >= rx0 - 2400); CHECK(hold > (k ? 959000 : 479000) && hold <= (k ? 960000 : 480000)); }
+                run(8000L * 10);
+            }
+            report("after the bursts");
+        }
+        echo_recovery = DX_ECHO_RENEGOTIATE;
         lc = good; lc.loop = LOOP_LONG; lc.nloop = 3;
         if (call_up("long loop (13 dB down at 3 kHz)", &lc, 0, 0, 9600)) {
             CHECK(O.bitrate < good_tx); CHECK(O.rx_bitrate < good_rx);

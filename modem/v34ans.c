@@ -42,6 +42,7 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
     dx->echo_delay = cfg->io_delay;
     dx->rtd_has_io = cfg->io_delay < 0;
     dx->md_len = p2->md_len;
+    dx->echo_recovery = cfg->echo_recovery;
     /* 11.3.1.2.1: S begins 70 ms after INFO1a ended. p2ans stops 80 samples
      * after that end; the first symbol is on the line one pulse delay after
      * the tick that takes it, and begins half a symbol before its centre. */
@@ -69,7 +70,7 @@ int16_t v34ans_tick(v34ans_t *a, int16_t rx)
             a->info0c = a->p2.info0c; a->have0c = 1;
             a->retrains += a->p2.retrains; a->retrains_ours += a->p2.retrains;
             v34ans_dx_cfg(&a->p2, &a->cfg, &c);
-            if (v34dx_init(&a->dx, &c) != 0) end(a, V34A_ERR_TRAINING);
+            if (v34dx_init_next(&a->dx, &c) != 0) end(a, V34A_ERR_TRAINING);
             else a->state = V34A_TRAINING;
         } else if (a->p2.state == P2N_FAILED) {
             end(a, V34A_ERR_PHASE2);
@@ -157,6 +158,7 @@ int v34_call_cfg_from_v90(const info1a_t *i, int rx_hi_carrier, int c1664, int r
     dx->echo_delay = cfg->io_delay;
     dx->rtd_has_io = cfg->io_delay < 0;
     dx->peer_1664 = c1664;
+    dx->echo_recovery = cfg->echo_recovery;
     dx->max_rx_rate = cfg->max_rx_rate;
     /* with tx_cap, bits 30:33 of Table 11/V.90: the caller's projection
      * for digital -> analogue, our transmitter */

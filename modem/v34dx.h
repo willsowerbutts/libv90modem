@@ -36,6 +36,11 @@
 typedef int  (*v34dx_getbit_fn)(void *user);
 typedef void (*v34dx_putbit_fn)(void *user, int bit);
 
+/* v34dx_cfg.echo_recovery, as v90m_echo_recovery: renegotiate down; or retrain,
+ * since only that trains the echo cancellers again (they do not adapt in data
+ * mode), also when B1 of a renegotiation fails, rather than end the call */
+enum { DX_ECHO_RENEGOTIATE, DX_ECHO_RETRAIN };
+
 typedef struct {
     int answer;             /* 1 answer modem, 0 call modem */
     int sym_rate;           /* 2400, 3000 or 3200, both directions */
@@ -65,10 +70,28 @@ typedef struct {
     int ask_shaping;        /* MP bit 32 */
     int16_t ask_h[3][2];    /* precoder coefficients, 2.14; non-zero = MP Type 1 */
     int reneg_type0;        /* send the MP of a rate renegotiation as Type 0 (coefficients not repeated) */
+    int echo_recovery;      /* DX_ECHO_*: when what we receive falls in a step (Q_STEP_DB10 below
+                               what it was in the second or so before) */
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
 } v34dx_cfg;
+
+/* where the echoes are, in samples (near_at, far_at; -1 = no such canceller),
+ * and whether each is loud enough to have been a given error */
+typedef struct { int near_at, far_at, near_hi, far_hi; } v34dx_places_t;
+
+/* DX_ECHO_RETRAIN's memory from one retrain to the next (v34dx_init_next):
+ * a step that was noise, not our echo moving, is the line's, and another
+ * retrain soon would stop the data for seconds to no end. */
+typedef struct {
+    int32_t hold;           /* samples until a step may retrain again */
+    int32_t wait;           /* the last hold; 0 = the last such retrain found the echo moved */
+    int32_t noise;          /* the error's power at the step */
+    int     pending;        /* a retrain for a step has not yet reached data mode */
+    v34dx_places_t at;      /* where the echoes were then */
+    int     barred;         /* the owner's: no retrain to spare, renegotiate */
+} v34dx_steps_t;
 
 typedef enum {
     DX_P3_SIL,      /* answer: silence before S */
@@ -167,11 +190,17 @@ typedef struct {
                                        the first bit of that stretch of data */
     /* the far modem's retrain tone, 10 ms blocks */
     tonedet_t   tone;               /* the far modem's retrain tone */
+    int32_t     mse_ref;            /* up.rx.mse lately, Q12, followed while within up.mse_limit
+                                       (a time constant of 4096 symbols): what rate_down
+                                       measures a fall from */
     int         rate_drops;
+    v34dx_steps_t steps;
 } v34dx_t;
 
 /* Returns 0, or -1 (state DX_FAILED, DX_ERR_CFG). */
 int     v34dx_init(v34dx_t *p, const v34dx_cfg *cfg);
+/* The same on a v34dx_t used earlier in the call (or zeroed): its steps stand. */
+int     v34dx_init_next(v34dx_t *p, const v34dx_cfg *cfg);
 int16_t v34dx_tick(v34dx_t *p, int16_t rx);
 /* From data mode: rate renegotiation (11.6); max_rx_rate > 0 sets a new
  * ceiling for our receive direction first. Returns 0, or -1 when not in

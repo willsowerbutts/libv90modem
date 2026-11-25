@@ -40,7 +40,7 @@ static void test_cfg(void)
     v90m_cfg_default(&c);
     CHECK_EQ_I(c.role, V90M_ROLE_ANSWER);
     CHECK_EQ_I(c.tx_level, 3000);
-    CHECK_EQ_I(c.echo_delay, -1);
+    CHECK_EQ_I(c.echo_delay, -1); CHECK_EQ_I(c.echo_recovery, V90M_ECHO_RETRAIN);
     CHECK(c.modulations & V90M_MOD_V90);
     CHECK(!(c.modulations & V90M_MOD_V92));
 
@@ -215,9 +215,9 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 106352, was = 118824;
+        size_t expect = 106408, was = 118824;
 #elif defined(__arm__)
-        size_t expect = 106048, was = 118512;
+        size_t expect = 106112, was = 118512;
 #else
         size_t expect = v90m_mem_size(), was = expect + 12000;
 #endif
@@ -255,6 +255,7 @@ static void test_errors(void)
         v90m_cfg_default(&c); c.role = role ? V90M_ROLE_ORIGINATE : V90M_ROLE_ANSWER;
         /* each value out of range: V90M_EINVAL */
         bad = c; bad.role = (v90m_role)7;  CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
+        bad = c; bad.echo_recovery = (v90m_echo_recovery)9; CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
         bad = c; bad.tx_level = -1;        CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
         bad = c; bad.max_tx_code = -1;     CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
         bad = c; bad.max_down_bps = -1;    CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);

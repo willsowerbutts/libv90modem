@@ -105,6 +105,7 @@ void v90m_cfg_default(v90m_cfg *cfg)
     cfg->modulations = V90M_MOD_DEFAULT;
     cfg->tx_level = 3000;
     cfg->echo_delay = -1;
+    cfg->echo_recovery = V90M_ECHO_RETRAIN;
 }
 
 static int check_cfg(const v90m_cfg *c)
@@ -112,7 +113,7 @@ static int check_cfg(const v90m_cfg *c)
     if (c->role != V90M_ROLE_ANSWER && c->role != V90M_ROLE_ORIGINATE) return V90M_EINVAL;
     if (c->modulations & ~(V90M_MOD_ALL | V90M_OPTS)) return V90M_EINVAL;
     if (c->max_tx_code < 0 || c->max_tx_code > 31 || c->tx_level < 0 || c->tx_level > V90M_TX_LEVEL_MAX
-        || c->max_down_bps < 0 || c->max_up_bps < 0 || c->echo_delay < -1)
+        || c->max_down_bps < 0 || c->max_up_bps < 0 || c->echo_delay < -1 || (int)c->echo_recovery < 0 || (int)c->echo_recovery > V90M_ECHO_RETRAIN)
         return V90M_EINVAL;
     if (!(c->modulations & V90M_MOD_ALL)) return V90M_EINVAL;
     /* V.92 is V.90's start-up with PCM upstream on top, in either role */
@@ -175,6 +176,7 @@ static void setup(v90m_t *m, const v90m_cfg *cfg)
          * V.90 likewise: max_down the V.34 upstream, max_up the PCM downstream */
         oc.max_tx_bps = cfg->max_down_bps; oc.max_rx_bps = cfg->max_up_bps;
         oc.echo_delay = cfg->echo_delay;
+        oc.echo_recovery = (int)cfg->echo_recovery;
         /* V.34 sends codec values, as the answering side's does */
         oc.law = cfg->alaw ? 2 : 1;
         oc.getbit = cfg->getbit;
@@ -198,6 +200,7 @@ static void setup(v90m_t *m, const v90m_cfg *cfg)
         ac.user = cfg->user;
         ac.rx_linear = cfg->codec_linear_rx != 0;
         ac.max_tx_code = cfg->max_tx_code;
+        ac.echo_recovery = (int)cfg->echo_recovery;
         answer_init(&m->u.a, &ac);
         if (cfg->alaw) {
             /* the Phase 2 defaults with the law changed */

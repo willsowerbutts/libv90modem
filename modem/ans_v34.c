@@ -16,6 +16,7 @@ void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
     c->x2 = v8ans_x2(&a->v8);
     c->k56 = (uint8_t)ANS_K56_AGREED_OF(a);
     c->tx_cap = (a->cfg.modes & ANS_MODE_V34_TX_CAP) != 0;
+    c->echo_recovery = a->cfg.echo_recovery;
 }
 
 void answer_v34_tx_cap(const answer_t *a, int *proj_bps, int *ask_bps, int *capped)
@@ -52,7 +53,10 @@ void ans_start_v34(answer_t *a)
 
 static int16_t tick(answer_t *a, int16_t rx)
 {
-    int16_t tx = v34ans_tick(&a->v34, rx);
+    int16_t tx;
+    /* the limit counts retrains for a step too: leave one to whoever needs it */
+    a->v34.dx.steps.barred = a->v34.from_v90 && a->rt_recent >= ans_rt_v90.limit - 1;
+    tx = v34ans_tick(&a->v34, rx);
     if (a->v34.from_v90) {
         /* the caller chose V.34 in INFO1a: a retrain is Phase 2 of V.90
          * again, whoever began it (V.90 9.2.1.1.8), with the silence and

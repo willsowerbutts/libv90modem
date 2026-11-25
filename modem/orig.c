@@ -70,6 +70,7 @@ static void start_v34(orig_t *o)
     c.io_delay = o->cfg.echo_delay;
     c.max_tx_rate = o->cfg.max_tx_bps; c.max_rx_rate = o->cfg.max_rx_bps;
     c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    c.echo_recovery = o->cfg.echo_recovery;
     v34orig_init(&o->e.v34, &c);
     o->phase = ORIG_V34; o->t = 0;
 }

@@ -51,6 +51,7 @@ void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, int peer_1664, v
      * the cap would cost those calls a step. */
     dx->max_tx_rate = cfg->max_tx_rate;
     dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->echo_recovery = cfg->echo_recovery;
 }
 
 /* a retrain is due, whoever began it: 70 ms of silence, then Phase 2 again */
@@ -75,7 +76,7 @@ int16_t v34orig_tick(v34orig_t *o, int16_t rx)
             o->retrains += o->p2.retrains; o->retrains_ours += o->p2.retrains;
             v34orig_dx_cfg(&o->p2, &o->cfg, o->info0a.c1664, &c);
             /* 11.3.1.1.1: silent, waiting for the answerer's S */
-            if (v34dx_init(&o->dx, &c) != 0) end(o, V34O_ERR_TRAINING);
+            if (v34dx_init_next(&o->dx, &c) != 0) end(o, V34O_ERR_TRAINING);
             else o->state = V34O_TRAINING;
         } else if (o->p2.state == P2L_FAILED) {
             end(o, V34O_ERR_PHASE2);

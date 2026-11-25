@@ -33,6 +33,7 @@ typedef struct {
                                (p2ans_cfg.k56) may flag INFO1a, first and in a retrain */
     uint8_t tx_cap;         /* 1: our MP's transmit ceiling capped at the caller's INFO1c /
                                INFO1a projection (v34_tx_ceiling); 0: max_tx_rate alone */
+    int echo_recovery;    /* v34dx_cfg.echo_recovery */
 } v34ans_cfg;
 
 typedef enum {

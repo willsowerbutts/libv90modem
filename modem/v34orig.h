@@ -26,6 +26,7 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    int echo_recovery;    /* v34dx_cfg.echo_recovery */
 } v34orig_cfg;
 
 typedef enum {

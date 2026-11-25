@@ -268,6 +268,21 @@ typedef enum {
 } v90m_event;
 typedef void (*v90m_event_fn)(void *user, v90m_event ev);
 
+/* What V.34 does when the received SNR falls suddenly in data mode: too low
+ * for the rate for about a second, and 6 dB or more below what it was lately.
+ * The echo cancellers do not adapt in data mode. An echo that moves, as when
+ * a VoIP jitter buffer grows by a packet, is no longer cancelled, and a lower
+ * rate does not mend that. A slower decline renegotiates, whichever this is. */
+typedef enum {
+    V90M_ECHO_RENEGOTIATE = 0,  /* renegotiate to a lower rate, as 0.6 did: the cancellers are
+                                   trained again only if the far end retrains. For lines whose
+                                   echo cannot move */
+    V90M_ECHO_RETRAIN           /* retrain (some 8 s), also when a renegotiation's training
+                                   fails (which would end the call). For paths whose echo can
+                                   move. A retrain that finds it where it was holds the next
+                                   off for 1 minute, doubling up to 16. */
+} v90m_echo_recovery;
+
 #define V90M_TX_LEVEL_MAX 16384     /* v90m_cfg.tx_level: x 181/128 (the tones' peak) fits 16 bits */
 
 typedef struct {
@@ -311,6 +326,8 @@ typedef struct {
                                        driver's buffering), >= 0; -1 = measure it in every start-up.
                                        Calling V.90 / V.92: never measured, used as given, 0 .. 511
                                        (-1 is taken as 0, more as 511) */
+    v90m_echo_recovery echo_recovery; /* V.34, either role; V90M_EINVAL if none of them.
+                                       Default V90M_ECHO_RETRAIN */
     v90m_getbit_fn getbit;
     v90m_putbit_fn putbit;
     v90m_event_fn  on_event;        /* may be NULL: poll v90m_get_state() instead */

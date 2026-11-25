@@ -11,6 +11,9 @@ restarts: who began the renegotiations and retrains, and why
   V.34: noise into the answerer at 9455 ms; data stopped at 10493 ms (caller), 10476 ms (answerer); data again both ways
     caller    renegotiations ours 0 far 1, retrains ours 0 (host 0) far 0; last renegotiation far
     answerer  renegotiations ours 1 far 0, retrains ours 0 (host 0) far 0; last renegotiation rx_errors
+  V.34: noise into the answerer at 9455 ms; data stopped at 10617 ms (caller), 10480 ms (answerer); data again both ways
+    caller    renegotiations ours 0 far 0, retrains ours 0 (host 0) far 1; last retrain far
+    answerer  renegotiations ours 0 far 0, retrains ours 1 (host 0) far 0; last retrain rx_errors
   V.34: v90m_retrain on the answerer at 9455 ms; data stopped at 9587 ms (caller), 9455 ms (answerer); data again both ways
     caller    renegotiations ours 0 far 0, retrains ours 0 (host 0) far 1; last retrain far
     answerer  renegotiations ours 0 far 0, retrains ours 1 (host 1) far 0; last retrain host
@@ -26,4 +29,4 @@ restarts: who began the renegotiations and retrains, and why
   V.32bis: v90m_retrain on the caller at 9565 ms; data stopped at 9565 ms (caller), 9631 ms (answerer); data again both ways
     caller    renegotiations ours 0 far 0, retrains ours 1 (host 1) far 0; last retrain host
     answerer  renegotiations ours 0 far 0, retrains ours 0 (host 0) far 1; last retrain far
-restarts: 178 checks, 0 failures
+restarts: 194 checks, 0 failures

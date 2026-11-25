@@ -25,6 +25,8 @@ typedef struct { v90m_t *m; v90m_async_t *a; long stop_ms, rt_ms; } end_t;
 static int end_get(void *u) { return v90m_async_getbit(((end_t *)u)->a); }
 static void end_put(void *u, int b) { v90m_async_putbit(((end_t *)u)->a, b); }
 
+static int echo_rec = -1;      /* -1: the default */
+
 static void end_init(end_t *e, v90m_role role, unsigned mods)
 {
     v90m_cfg c; int err;
@@ -32,6 +34,7 @@ static void end_init(end_t *e, v90m_role role, unsigned mods)
     e->a = v90m_async_create(&err);
     v90m_cfg_default(&c);
     c.role = role; c.modulations = mods;
+    if (echo_rec >= 0) c.echo_recovery = (v90m_echo_recovery)echo_rec;
     c.getbit = end_get; c.putbit = end_put; c.user = e;
     e->m = v90m_create(&c, &err);
     e->stop_ms = e->rt_ms = -1;
@@ -149,11 +152,17 @@ int main(void)
     CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
 
     /* the line noisier into the answerer: its rate_down, ours for its
-     * receiver's errors; the far end's at the caller */
+     * receiver's errors; the far end's at the caller (V90M_ECHO_RENEGOTIATE:
+     * by default a step this sudden is a retrain, below) */
+    echo_rec = V90M_ECHO_RENEGOTIATE;
     call("V.34", v34, V90M_CONN_V34, NOISE, 140, &c, &a);
+    echo_rec = -1;
     CHECK(a.reneg_ours >= 1); CHECK_EQ_I(a.reneg_far, 0); CHECK_EQ_I(a.last, V90M_CAUSE_RX_ERRORS);
     CHECK_EQ_I(c.reneg_ours, 0); CHECK_EQ_I(c.reneg_far, a.reneg_ours); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
     CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
+    call("V.34", v34, V90M_CONN_V34, NOISE, 140, &c, &a);
+    CHECK(a.retrain_ours >= 1); CHECK_EQ_I(a.retrain_far, 0); CHECK_EQ_I(c.retrain_ours, 0); CHECK_EQ_I(c.retrain_far, a.retrain_ours);
+    CHECK_EQ_I(a.last, V90M_CAUSE_RX_ERRORS); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
 
     /* v90m_retrain: the host's, the far end's on the other end */
     call("V.34", v34, V90M_CONN_V34, RETRAIN_ANSWERER, 0, &c, &a);

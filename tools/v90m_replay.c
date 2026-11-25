@@ -2,9 +2,11 @@
  * it made of it, phase by phase. The tool to run on a recording that comes
  * with a bug report (README: "Reporting a bug").
  *
- *   v90m-replay [-a] [-9] [-Q] [-x] [-k | -K] [-1] [-B] [-H] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING
+ *   v90m-replay [-a] [-R HOW] [-9] [-Q] [-x] [-k | -K] [-1] [-B] [-H] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING
  *
  *   -a          A-law line (mu-law otherwise)
+ *   -R HOW      echo_recovery: renegotiate (otherwise; as the recordings were
+ *               made) or retrain
  *   -9          V.92 offered (PCM upstream up to 48000 bit/s unless -u)
  *   -Q          with -9: a caller's V.92 QC1a is not taken
  *               (V90M_OPT_NO_QC): V.8 as 0.7.3 and earlier answered. The
@@ -342,6 +344,16 @@ static void hst_report(const v90m_state *st)
     if (H.det) printf("HST: reversals %u; the end %d\n", H.reversals, (int)st->end);
 }
 
+static v90m_echo_recovery opt_echo_rec;
+
+static int parse_recovery(const char *s, v90m_echo_recovery *r)
+{
+    if (!strcmp(s, "renegotiate")) *r = V90M_ECHO_RENEGOTIATE;
+    else if (!strcmp(s, "retrain")) *r = V90M_ECHO_RETRAIN;
+    else return -1;
+    return 0;
+}
+
 static int opt_alaw, opt_v92, opt_noqc, opt_x2, opt_k56, opt_k56_v2, opt_k56_v1, opt_bell, opt_hst, opt_hund = -1200, opt_up, opt_down = 56000, opt_echo = -1, opt_code;
 static long opt_rms;    /* -r, 0 = from opt_hund */
 
@@ -360,6 +372,7 @@ static void configure(v90m_cfg *c, int lin)
     c->codec_linear_rx = lin;
     c->echo_delay = opt_echo;
     c->max_tx_code = opt_code;
+    c->echo_recovery = opt_echo_rec;
     c->getbit = get;
     c->putbit = put;
 }
@@ -379,6 +392,7 @@ int main(int argc, char **argv)
     for (arg = 1; arg < argc && argv[arg][0] == '-' && argv[arg][1]; arg++) {
         const char *o = argv[arg];
         if (!strcmp(o, "-a")) opt_alaw = 1;
+        else if (arg + 1 < argc && !strcmp(o, "-R")) { if (parse_recovery(argv[++arg], &opt_echo_rec)) bad = 1; }
         else if (!strcmp(o, "-9")) opt_v92 = 1;
         else if (!strcmp(o, "-Q")) opt_noqc = 1;
         else if (!strcmp(o, "-x")) opt_x2 = 1;
@@ -402,7 +416,7 @@ int main(int argc, char **argv)
         else break;
     }
     if (bad || arg >= argc || !(f = fopen(argv[arg], "rb"))) {
-        fprintf(stderr, "usage: v90m-replay [-a] [-9] [-Q] [-x] [-k | -K] [-1] [-B] [-H] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING\n"
+        fprintf(stderr, "usage: v90m-replay [-a] [-R HOW] [-9] [-Q] [-x] [-k | -K] [-1] [-B] [-H] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING\n"
                         "  -l: a number with up to two decimals, e.g. -14.4; -r: the transmit rms, 1..16384;\n"
                         "  -s: a sample index, 0 or more; -B: Bell 103 and 212A offered too;\n"
                         "  -K: K56flex as 0.7.1 offered it (version 2 alone); -1: K56flex version 1 accepted;\n"
