@@ -189,4 +189,15 @@ static inline int v34_tx_ceiling(int max_tx_rate, int projected)
     return p;
 }
 
+/* The echo cancellers now. Delays are where a canceller's EC_NTAP window
+ * starts, samples after we sent; a peak is ec_peak() within it. */
+typedef struct {
+    int in_db10, res_db10;      /* received power into them, and left after them:
+                                   0.1 dB below 32767 squared */
+    int near_delay, near_peak, near_loss_db10;  /* loss: of the echo path as modelled,
+                                                   0.1 dB; -1 while the model is empty */
+    int far_delay, far_peak, far_loss_db10;     /* all -1 when there is no far canceller */
+} v34dx_echo_t;
+void    v34dx_echo(const v34dx_t *p, v34dx_echo_t *e);
+
 #endif
