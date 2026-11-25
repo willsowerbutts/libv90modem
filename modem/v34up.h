@@ -123,6 +123,8 @@ int      v34up_data(v34up_t *u, int watch_dead, int watch_slow);
  * V34UP_SLOW; the loss of the signal is counted always. Returns V34UP_*:
  * the first that happened */
 int      v34up_watch(v34up_t *u, int watch_dead, int watch_slow);
+/* the receiver error (qamrx_t.mse) that a data rate tolerates */
+int32_t  v34up_mse_limit(int sym_rate, int rate);
 /* B1 failed under one configuration: data mode again from B1 under alt
  * (the same putbit; the gain alt's). The equaliser, the watches and
  * mse_limit are left as they are (the rate is the same). -1: alt cannot

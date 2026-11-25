@@ -280,7 +280,9 @@ typedef enum {
     V90M_ECHO_RETRAIN           /* retrain (some 8 s), also when a renegotiation's training
                                    fails (which would end the call). For paths whose echo can
                                    move. A retrain that finds it where it was holds the next
-                                   off for 1 minute, doubling up to 16. */
+                                   off for 1 minute, doubling up to 16. Answering, also when
+                                   the SNR has stayed 6 dB or more below the call's best, and
+                                   too low for the rate it gave, for 30 s. */
 } v90m_echo_recovery;
 
 #define V90M_TX_LEVEL_MAX 16384     /* v90m_cfg.tx_level: x 181/128 (the tones' peak) fits 16 bits */

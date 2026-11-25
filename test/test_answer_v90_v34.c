@@ -126,7 +126,6 @@ static int16_t c_tick(void *u, int16_t rx)
 }
 
 static answer_t A; static caller_t C; static line34_t L; static prbs_t UA, UC;
-
 static int echo_recovery;
 
 static int16_t a_tick(void *u, int16_t rx) { return answer_tick((answer_t *)u, rx); }
@@ -248,6 +247,25 @@ int main(void)
     CHECK_EQ_I(v34dx_retrain(&C.dx), 0);                /* the caller's, the one kept */
     CHECK_EQ_I(to_data(15000), 1);
     data_ok("after the bursts and the caller's retrain");
+
+    /* ---- DX_ECHO_RETRAIN: the call's best SNR outlives a retrain through
+     * V.90's Phase 2: one that trained badly (here, noise that came with it)
+     * is seen against it ---- */
+    start(ALL, 0, 0, 0, 0, 0, 0);
+    CHECK_EQ_I(to_data(25000), 1);
+    run(8000L * 25);
+    CHECK(A.v34.w.best > 0);
+    CHECK_EQ_I(answer_retrain(&A), 0);
+    L.c.noise = 60;
+    CHECK_EQ_I(to_data(15000), 1);
+    for (t = 0; t < 8000L * 60; t += 800) { A.rt_recent = 2; run(800); }      /* none to spare */
+    CHECK_EQ_I(A.retrains, 1);
+    A.rt_recent = 0;
+    for (t = 0; t < 8000L * 70 && A.retrains == 1; t += 800) run(800);
+    printf("  a retrain that trained badly: the watch retrained %.0f s after it had one to spare\n", t / 8000.0);
+    CHECK_EQ_I(A.retrains, 2);
+    CHECK_EQ_I(to_data(15000), 1);
+    CHECK_EQ_I(A.v34.w.fails, 1); CHECK_EQ_I(A.v34.w.hold, 480000);
     echo_recovery = DX_ECHO_RENEGOTIATE;
 
     /* ---- the caller asks for the high carrier and a pre-emphasis filter;

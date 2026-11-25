@@ -19,6 +19,10 @@ Added (both roles):
   it was holds further ones off for 1 minute, doubling up to 16; nor does it
   use up the last retrains that a call begun as V.90 has in a row.
   `v90m-replay -R retrain` sets it; it is `renegotiate` there otherwise.
+- Answering, `V90M_ECHO_RETRAIN` also retrains when the SNR has stayed 6 dB
+  or more below the call's best for 30 s, and too low for the rate that
+  gave, as after a retrain that trained while the path was still moving;
+  less and less often while that does not help.
 
 Added (answering role):
 - `v90m_stats.ec_*` (appended): V.34's echo cancellers, in data mode.

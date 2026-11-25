@@ -47,17 +47,19 @@ unsigned v34up_dec16(v34up_t *u, int gate_eq)
     return v34_tdem_put(&u->tdem, pt);
 }
 
+int32_t v34up_mse_limit(int sym_rate, int rate)
+{
+    /* SNR = 9 dB + 3 dB per bit per symbol, less the slack; 3 dB is a factor of two */
+    int32_t d = V34UP_SNR0_DB10 + 30 * rate / sym_rate - V34UP_SLACK_DB10, m = 65536 >> (d / 30);
+    return m - m * (d % 30) / 60;
+}
+
 int v34up_data_begin(v34up_t *u, const v34_cfg_t *c, v34_putbit_fn put, void *user)
 {
-    int32_t d;
     if (v34_params_init(&u->par, c) != 0) return -1;
     v34_rx_init(&u->vrx, &u->par, put, user);
     u->gain = (int32_t)v34_gain_q14(u->par.energy_tx_q8);
-    /* the error this rate tolerates: SNR = 9 dB + 3 dB per bit per symbol,
-     * less the slack; 3 dB is a factor of two */
-    d = V34UP_SNR0_DB10 + 30 * c->data_rate / c->symbol_rate - V34UP_SLACK_DB10;
-    u->mse_limit = 65536 >> (d / 30);
-    u->mse_limit -= u->mse_limit * (d % 30) / 60;
+    u->mse_limit = v34up_mse_limit(c->symbol_rate, c->data_rate);
     u->q_bad = u->q_dead = 0;
     u->quiet = 0;
     return 0;

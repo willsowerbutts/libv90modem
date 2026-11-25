@@ -208,6 +208,9 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rx);
 int     v34dx_renegotiate(v34dx_t *p, int max_rx_rate);
 /* From data mode: cleardown (11.7); ends in DX_FAILED / DX_ERR_HANGUP. */
 int     v34dx_cleardown(v34dx_t *p);
+/* The receiver error (up.rx.mse) that the data rate the line and both ends
+ * allow at an SNR tolerates, from data mode. */
+int32_t v34dx_limit_at(const v34dx_t *p, int32_t snr_db10);
 /* From Phase 4 on: give up and ask for a retrain; the state goes to DX_RETRAIN. */
 int     v34dx_retrain(v34dx_t *p);
 

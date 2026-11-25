@@ -145,26 +145,47 @@ static int decide_rates(v34dx_t *p)
     return 0;
 }
 
-/* the ceilings of our MP: receive from what the line gave the 4-point
- * signal (each 3 dB above 9 dB is one bit per symbol), transmit what we can */
+/* what the line gave the 4-point signal (each 3 dB above 9 dB is one bit per
+ * symbol), units of 2400 bit/s */
+static int line_n(const v34dx_t *p, int32_t snr_db10)
+{
+    int32_t b10 = (snr_db10 - V34UP_SNR0_DB10) * 10 / 30;
+    return (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400;
+}
+
+static int rx_ceiling(const v34dx_t *p, int nrx)
+{
+    int top = p->cfg.peer_1664 ? 14 : 12, low = p->cfg.sym_rate == 2400 ? 1 : 2;
+    if (p->cfg.max_rx_rate && nrx > p->cfg.max_rx_rate / 2400) nrx = p->cfg.max_rx_rate / 2400;
+    if (nrx > top) nrx = top;
+    return nrx < low ? low : nrx;
+}
+
+/* the ceilings of our MP: receive from what the line gave, transmit what we can */
 static void set_mp_limits(v34dx_t *p, int measure)
 {
     int nrx, ntx = p->cfg.max_tx_rate ? p->cfg.max_tx_rate / 2400 : 14;
     int top = p->cfg.peer_1664 ? 14 : 12, low = p->cfg.sym_rate == 2400 ? 1 : 2;
     if (measure) {
-        int32_t b10;
         p->snr_db10 = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
-        b10 = (p->snr_db10 - V34UP_SNR0_DB10) * 10 / 30;
-        p->line_n = (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400;
+        p->line_n = line_n(p, p->snr_db10);
     }
-    nrx = p->line_n;
-    if (p->cfg.max_rx_rate && nrx > p->cfg.max_rx_rate / 2400) nrx = p->cfg.max_rx_rate / 2400;
-    if (nrx > top) nrx = top;
-    if (nrx < low) nrx = low;
+    nrx = rx_ceiling(p, p->line_n);
     if (ntx > top) ntx = top;
     if (ntx < low) ntx = low;
     if (p->cfg.answer) { p->mp.max_ca = (uint8_t)nrx; p->mp.max_ac = (uint8_t)ntx; }
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
+}
+
+/* what the rate the line gave at this SNR, with both ends' ceilings, tolerates */
+int32_t v34dx_limit_at(const v34dx_t *p, int32_t snr_db10)
+{
+    v34_mp_t m = p->mp;
+    int ac, ca, n = rx_ceiling(p, line_n(p, snr_db10));
+    if (p->cfg.answer) { m.max_ca = (uint8_t)n; v34_mp_rates(&m, &p->far_mp, &ac, &ca); }
+    else               { m.max_ac = (uint8_t)n; v34_mp_rates(&p->far_mp, &m, &ac, &ca); }
+    n = p->cfg.answer ? ca : ac;
+    return n > 0 ? v34up_mse_limit(p->cfg.sym_rate, n) : 0;
 }
 
 static void load_mp(v34dx_t *p)
