@@ -84,17 +84,20 @@ typedef struct {
  * and whether each is loud enough to have been a given error */
 typedef struct { int near_at, far_at, near_hi, far_hi; } v34dx_places_t;
 
-/* DX_ECHO_RETRAIN's memory from one retrain to the next (v34dx_init_next):
- * a step that was noise, not our echo moving, is the line's, and another
- * retrain soon would stop the data for seconds to no end. */
+/* What DX_ECHO_RETRAIN and _SEARCH know of the call, kept from one training
+ * to the next (v34dx_init_next): its best SNR, and whether our last retrain
+ * for the SNR mended what it was for. One that did not holds further ones
+ * off, for a minute, doubling up to 16: the data stops for seconds each time. */
 typedef struct {
-    int32_t hold;           /* samples until a step may retrain again */
-    int32_t wait;           /* the last hold; 0 = the last such retrain found the echo moved */
-    int32_t noise;          /* the error's power at the step */
-    int     pending;        /* a retrain for a step has not yet reached data mode */
-    v34dx_places_t at;      /* where the echoes were then */
+    int32_t best;           /* the lowest settled avg of the call (as avg); 0 = none yet */
+    int32_t hold;           /* samples until we may retrain for the SNR again */
+    int32_t wait;           /* the last hold; 0 = the last such retrain helped */
+    int     fails;          /* the watch's retrains in a row that did not bring the best back */
+    int     pending;        /* DX_WHY_SNR_STEP or _SNR_LOW: our last such retrain, not yet judged */
+    int32_t noise;          /* a step's: the error's power then ... */
+    v34dx_places_t at;      /* ... and where the echoes were */
     int     barred;         /* the owner's: no retrain to spare, renegotiate */
-} v34dx_steps_t;
+} v34dx_memo_t;
 
 typedef enum {
     DX_P3_SIL,      /* answer: silence before S */
@@ -132,10 +135,11 @@ enum {
     DX_WHY_CLEARDOWN,   /* near: v34dx_cleardown */
     DX_WHY_SNR_DECLINED, /* near: the rate needs more than we receive */
     DX_WHY_SNR_STEP,    /* near: the same, fallen in a step (DX_ECHO_RETRAIN) */
-    DX_WHY_SNR_LOW,     /* near: DX_ECHO_RETRAIN's watch (v34ans) */
+    DX_WHY_SNR_LOW,     /* near: well below the call's best for long (watch) */
     DX_WHY_NO_SIGNAL,   /* near: nothing received */
     DX_WHY_B1,          /* near: B1 of a renegotiation wrong (DX_ECHO_RETRAIN) */
-    DX_WHY_TIMEOUT      /* near: training did not complete in time */
+    DX_WHY_TIMEOUT,     /* near: training did not complete in time */
+    DX_WHY_RATE_UP      /* near: the SNR allows more than the rate (raise) */
 };
 typedef struct { uint8_t by, why; } v34dx_stop_t;
 
@@ -203,6 +207,7 @@ typedef struct {
     int         got_far_mp, got_far_mpa, got_e, far_clear;
     int32_t     snr_db10;           /* receiver SNR when our MP was made, 0.1 dB */
     int         line_n;             /* what that allows, units of 2400 bit/s */
+    int         line_top;           /* line_n as training set it: the most raise asks */
     /* data mode */
     int         rates_done;
     int         tx_rate, rx_rate;   /* bit/s */
@@ -214,11 +219,18 @@ typedef struct {
                                        the first bit of that stretch of data */
     /* the far modem's retrain tone, 10 ms blocks */
     tonedet_t   tone;               /* the far modem's retrain tone */
-    int32_t     mse_ref;            /* up.rx.mse lately, Q12, followed while within up.mse_limit
-                                       (a time constant of 4096 symbols): what rate_down
-                                       measures a fall from */
+    /* the SNR's watches (DX_ECHO_RETRAIN, _SEARCH) */
+    int32_t     avg;                /* up.rx.mse lately, Q12, followed while within up.mse_limit
+                                       (a time constant of 4096 symbols), through renegotiations:
+                                       what a fall is measured from, the rate raised by, and the
+                                       watch's level */
+    int32_t     settle, low;        /* samples of data since training, to W_SETTLE; samples avg
+                                       has been well below the best */
+    int32_t     up_t, up_hold, up_wait; /* samples the SNR has allowed more; raise's hold, and its
+                                       last, doubled when a raise is lowered again within UP_BACK */
+    uint32_t    up_at; int up_on;   /* when the last raise was, and whether it still counts */
     int         rate_drops;
-    v34dx_steps_t steps;
+    v34dx_memo_t memo;
     /* the receiver before an echo moved, and back in data mode without a word
      * to the far end (v34dx.c, resume) */
     qamrx_keep_t keep[2];
@@ -250,7 +262,7 @@ typedef struct {
 
 /* Returns 0, or -1 (state DX_FAILED, DX_ERR_CFG). */
 int     v34dx_init(v34dx_t *p, const v34dx_cfg *cfg);
-/* The same on a v34dx_t used earlier in the call (or zeroed): its steps stand. */
+/* The same on a v34dx_t used earlier in the call (or zeroed): its memo stands. */
 int     v34dx_init_next(v34dx_t *p, const v34dx_cfg *cfg);
 int16_t v34dx_tick(v34dx_t *p, int16_t rx);
 /* From data mode: rate renegotiation (11.6); max_rx_rate > 0 sets a new
@@ -259,9 +271,6 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rx);
 int     v34dx_renegotiate(v34dx_t *p, int max_rx_rate);
 /* From data mode: cleardown (11.7); ends in DX_FAILED / DX_ERR_HANGUP. */
 int     v34dx_cleardown(v34dx_t *p);
-/* The receiver error (up.rx.mse) that the data rate the line and both ends
- * allow at an SNR tolerates, from data mode. */
-int32_t v34dx_limit_at(const v34dx_t *p, int32_t snr_db10);
 /* From Phase 4 on: give up and ask for a retrain; the state goes to DX_RETRAIN. */
 int     v34dx_retrain(v34dx_t *p);
 

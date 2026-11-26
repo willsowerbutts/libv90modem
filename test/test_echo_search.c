@@ -232,9 +232,40 @@ int main(void)
         for (k = 0; k < 3; k++) { L.c.noise = 60; run(4000); L.c.noise = lc.noise; run(8000L * 8); }
         CHECK_EQ_I(A.retrains, 0); CHECK_EQ_I(A.v34.dx.finds, 0); CHECK_EQ_I(A.rx_bitrate, rx0);
         data_ok();
-        L.c.noise = 60; run(8000L * 12);
+        /* (raised again a step or so once the SNR is measured at the lower rate) */
+        L.c.noise = 60; run(8000L * 30);
         printf("  noise that stays: %d retrains, %d / %d bit/s (was %d)\n", A.retrains, A.rx_bitrate, A.bitrate, rx0);
         CHECK_EQ_I(A.retrains, 0); CHECK_EQ_I(A.v34.dx.finds, 0); CHECK(A.rx_bitrate < rx0); CHECK(A.rx_bitrate >= 9600);
+        data_ok();
+    }
+    /* a rate lowered (as lower_rate leaves it) by an SNR measured with the echo
+     * out of place, which has since come back: raised again, by a
+     * renegotiation of ours, once the SNR has allowed it for 10 s */
+    line_cfg(&lc, 0.2);
+    if (up(&lc)) {
+        rx0 = A.rx_bitrate;
+        A.v34.dx.line_n = 3; A.v34.dx.mp.max_ca = 3;
+        CHECK_EQ_I(v34dx_renegotiate(&A.v34.dx, 0), 0);
+        for (t = 0; t < 8000L * 4 && !(A.v34.dx.state == DX_DATA && A.v34.dx.up.rx_ready); t++) run(1);
+        was = A.rx_bitrate;
+        for (t = 0; t < 8000L * 20 && A.rx_bitrate == was; t++) run(1);
+        run(8000L * 2);
+        printf("  rate lowered, the SNR back: %d retrains, %d renegotiations, %d bit/s, then %d after %.1f s (was %d)\n",
+               A.retrains, A.v34.dx.n_reneg, was, A.rx_bitrate, t / 8000.0, rx0);
+        CHECK_EQ_I(was, 7200);
+        CHECK_EQ_I(A.retrains, 0); CHECK_EQ_I(A.rx_bitrate, rx0);
+        CHECK(t >= 8000L * 10 && t < 8000L * 15);
+        CHECK_EQ_I(A.v34_stop.why, DX_WHY_RATE_UP);
+        data_ok();
+        /* noise straight after: lowered again within the minute, so the next
+         * raise waits a minute (UP_BACK, HOLD0) */
+        L.c.noise = 60; run(8000L * 4); L.c.noise = lc.noise;
+        was = A.rx_bitrate;
+        for (t = 0; t < 8000L * 90 && A.rx_bitrate == was; t++) run(1);
+        printf("  then noise for 4 s: %d bit/s, raised again %.1f s later\n", was, t / 8000.0);
+        CHECK(was < rx0); CHECK_EQ_I(A.rx_bitrate, rx0);
+        CHECK(t >= 8000L * 56 && t < 8000L * 64);
+        run(8000L * 2);
         data_ok();
     }
     /* the program's cleardown while the search runs */
@@ -278,8 +309,9 @@ int main(void)
         /* the caller, which has no echo to speak of: noise is no echo that moved */
         was = A.v34.dx.n_reneg;
         for (t = 0; t < 8000L * 3; t++) { L.c.noise = 60; run(1); }
-        L.c.noise = lc.noise; run(8000L * 8);
-        printf("  no echo at the far end, noise: %d retrains, %d renegotiations\n", A.retrains, A.v34.dx.n_reneg - was);
+        L.c.noise = lc.noise; run(8000L * 20);                 /* (and the rate back up) */
+        printf("  no echo at the far end, noise: %d retrains, %d renegotiations, %d bit/s (was %d)\n", A.retrains, A.v34.dx.n_reneg - was, A.rx_bitrate, rx0);
+        CHECK_EQ_I(A.rx_bitrate, rx0);
         CHECK_EQ_I(A.retrains, 0);
         data_ok();
     }

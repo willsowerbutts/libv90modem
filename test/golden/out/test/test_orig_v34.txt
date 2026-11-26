@@ -46,17 +46,17 @@
   burst 1: answerer 1 retrains, 0 renegotiations since; receives 31200 bit/s (was 31200); hold 60 s
   burst 2: answerer 1 retrains, 1 renegotiations since; receives 19200 bit/s (was 31200); hold 47 s
   burst 3: answerer 3 retrains, 0 renegotiations since; receives 31200 bit/s (was 31200); hold 120 s
-  after the bursts                   3200 sym/s  C->A 31200 bit/s 1377690 bits 46118 err  A->C 28800 bit/s 1288488 bits 30655 err  SNR 37.0 dB, rtd 2371
+  after the bursts                   3200 sym/s  C->A 31200 bit/s 1372080 bits 46118 err  A->C 28800 bit/s 1287606 bits 31379 err  SNR 37.0 dB, rtd 2371
   far echo, moves during training    3200 sym/s  C->A 28800 bit/s  115200 bits 0 err  A->C 28800 bit/s  115200 bits 0 err  SNR 38.1 dB, rtd 2371
-  after 25 s of data: the watch's average error 15.03, its best 15.01; the receiver's 14.98
+  after 25 s of data: the watch's average error 14.00, its best 13.84; the receiver's 14.98
   path moved during the retrain's training: answerer received 7200 bit/s, the watch retrained 50 s later; receives 28800 bit/s (was 28800)
   after the watch's retrain          3200 sym/s  C->A 28800 bit/s   86400 bits 0 err  A->C 28800 bit/s   86400 bits 0 err  SNR 37.7 dB, rtd 2691
   far echo, moves during training, renegotiations 3200 sym/s  C->A 28800 bit/s  115200 bits 0 err  A->C 28800 bit/s  115200 bits 0 err  SNR 38.1 dB, rtd 2371
   path moved during the retrain's training, renegotiations every 20 s: the watch retrained 52 s later after 3 renegotiations; receives 28800 bit/s (was 28800)
   after the watch's retrain          3200 sym/s  C->A 28800 bit/s   86400 bits 0 err  A->C 28800 bit/s   86400 bits 0 err  SNR 37.7 dB, rtd 2691
   far echo, once better than it needs 3200 sym/s  C->A 28800 bit/s  115200 bits 0 err  A->C 28800 bit/s  115200 bits 0 err  SNR 38.1 dB, rtd 2371
-  8 dB below the watch's best: no retrain; the SNR too low for the rate too: retrained 35 s later
+  8 dB below the watch's best: no retrain; the SNR too low for the rate too: retrained 32 s later
   far echo, then more noise          3200 sym/s  C->A 28800 bit/s  115200 bits 0 err  A->C 28800 bit/s  115200 bits 0 err  SNR 38.1 dB, rtd 2371
-  more noise for good: the watch's best error 178.2, was 15.0
+  more noise for good: the watch's best error 174.2, was 13.8
   long loop (13 dB down at 3 kHz)    3200 sym/s  C->A 12000 bit/s   48000 bits 0 err  A->C 24000 bit/s   96000 bits 0 err  SNR 33.3 dB, rtd 373
 orig_v34: 866 checks, 0 failures

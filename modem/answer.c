@@ -160,8 +160,7 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
     a->connected = 0; a->modulation = ANS_MOD_NONE; a->bitrate = 0; a->rx_bitrate = 0; a->pcm = 0xFF; a->end = ANS_END_NONE; a->retrains = 0; a->retraining = 0; a->rt_recent = 0; a->rt_clock = 0;
     memset(&a->v34_stop, 0, sizeof a->v34_stop);
     a->fbit = 1; a->cd_run = 0; a->cd_thresh = 0;
-    a->info0a.c1664 = 0; a->v34.from_v90 = 0; memset(&a->v34.dx.steps, 0, sizeof a->v34.dx.steps);
-    memset(&a->v34.w, 0, sizeof a->v34.w);
+    a->info0a.c1664 = 0; a->v34.from_v90 = 0; memset(&a->v34.dx.memo, 0, sizeof a->v34.dx.memo);
     /* V.92 9.1: Phase 1 is that of V.90, and V.8 cannot say V.92 (the NOTE
      * there; Table 5/V.8 has one bit for "V.90 or V.92 digital modem"), so
      * nothing above depends on ANS_MODE_V92. Phase 2 says it. */
@@ -326,8 +325,8 @@ int answer_reneg_cev(const answer_t *a)
         return a->p34.state == P34_RENEG_S ? CEV_FAR : CEV_OF(WHY_RX_ERRORS);
     case ANS_V92:   /* its Ru, our Rd asked for, or ours to drop the upstream */
         return a->u.v92.reneg_ours == 0 ? CEV_FAR : a->u.v92.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
-    case ANS_V34:   /* the caller's S heard (DX_RN_S), else ours: rate_down's */
-        return a->v34.dx.state == DX_RN_S ? CEV_FAR : CEV_OF(WHY_RX_ERRORS);
+    case ANS_V34:   /* the caller's S heard (DX_RN_S), else ours: rate_down's or raise_rate's */
+        return a->v34.dx.state == DX_RN_S ? CEV_FAR : a->v34_stop.why == DX_WHY_RATE_UP ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
     case ANS_X2: case ANS_K56:      /* only the client renegotiates */
         return CEV_FAR;
     default:

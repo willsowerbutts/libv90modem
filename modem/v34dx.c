@@ -35,8 +35,22 @@ int16_t v34dx_trace_tx(int16_t y);
 /* is the line still good enough for the rate? (as p34d; v34up.h) */
 #define Q_MARGIN_DB10  30
 #define Q_STEP_DB10    60       /* rate_down, DX_ECHO_RETRAIN: fallen this far, retrain */
-#define STEP_HOLD0     480000   /* a retrain found the echo where it was: no more for 1 min, doubling ... */
-#define STEP_HOLD_MAX  7680000  /* ... up to 16 min */
+#define HOLD0          480000   /* a retrain of ours for the SNR that did not help: no more for 1 min, doubling ... */
+#define HOLD_MAX       7680000  /* ... up to 16 min */
+/* the watch on the long run (DX_ECHO_RETRAIN, _SEARCH), in samples: a circuit
+ * whose SNR is held well below the call's best for long, and below what the
+ * rate that best gave needs, has its echo misplaced (drifted, or trained where
+ * it was a moment before), with no step for rate_down to see */
+#define W_SETTLE       160000   /* 20 s of data after training before avg counts */
+#define W_LOW          240000   /* 30 s 6 dB or more below the best: retrain */
+#define W_EVERY        1024     /* samples between looks at the rate, a power of two */
+#define W_FAILS        3        /* its retrains in a row that did not help: the circuit has
+                                   changed; take where it is now for its best */
+/* raise: the SNR has allowed a higher rate for UP_DWELL; a rate lowered again
+ * within UP_BACK holds the next raise off for a minute, doubling (HOLD_MAX) */
+#define UP_DWELL       80000
+#define UP_BACK        480000
+#define UP_HYST_DB10   30       /* above the limit (up.mse_limit) of the rate it raises to */
 /* DX_ECHO_SEARCH: begun after this many symbols past the rate's error; judged
  * every FIND_EVERY samples until FIND_MAX */
 #define FIND_FROM      160
@@ -144,9 +158,9 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
 
 int v34dx_init_next(v34dx_t *p, const v34dx_cfg *cfg)
 {
-    v34dx_steps_t s = p->steps;
+    v34dx_memo_t s = p->memo;
     int r = v34dx_init(p, cfg);
-    p->steps = s;
+    p->memo = s;
     return r;
 }
 
@@ -163,9 +177,12 @@ static int decide_rates(v34dx_t *p)
     return 0;
 }
 
-/* what the line gave the 4-point signal (each 3 dB above 9 dB is one bit per
- * symbol), units of 2400 bit/s */
-static int line_n(const v34dx_t *p, int32_t snr_db10)
+/* The one rule of rate and SNR (each 3 dB above 9 dB is one bit per symbol),
+ * units of 2400 bit/s, from TRN's SNR. up.mse_limit (v34up) is the same rule
+ * less a slack, under which a rate is given up in data mode; lower_rate keeps
+ * a margin below the rule, and raise_rate goes no nearer that limit than
+ * UP_HYST_DB10 */
+static int rate_n(const v34dx_t *p, int32_t snr_db10)
 {
     int32_t b10 = (snr_db10 - V34UP_SNR0_DB10) * 10 / 30;
     return (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400;
@@ -186,7 +203,7 @@ static void set_mp_limits(v34dx_t *p, int measure)
     int top = p->cfg.peer_1664 ? 14 : 12, low = p->cfg.sym_rate == 2400 ? 1 : 2;
     if (measure) {
         p->snr_db10 = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
-        p->line_n = line_n(p, p->snr_db10);
+        p->line_top = p->line_n = rate_n(p, p->snr_db10);
     }
     nrx = rx_ceiling(p, p->line_n);
     if (ntx > top) ntx = top;
@@ -195,15 +212,22 @@ static void set_mp_limits(v34dx_t *p, int measure)
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
 }
 
-/* what the rate the line gave at this SNR, with both ends' ceilings, tolerates */
-int32_t v34dx_limit_at(const v34dx_t *p, int32_t snr_db10)
+/* the receive rate (bit/s, 0 none) both MPs agree on with ours asking n */
+static int rx_at(const v34dx_t *p, int n)
 {
     v34_mp_t m = p->mp;
-    int ac, ca, n = rx_ceiling(p, line_n(p, snr_db10));
+    int ac, ca;
+    n = rx_ceiling(p, n);
     if (p->cfg.answer) { m.max_ca = (uint8_t)n; v34_mp_rates(&m, &p->far_mp, &ac, &ca); }
     else               { m.max_ac = (uint8_t)n; v34_mp_rates(&p->far_mp, &m, &ac, &ca); }
-    n = p->cfg.answer ? ca : ac;
-    return n > 0 ? v34up_mse_limit(p->cfg.sym_rate, n) : 0;
+    return p->cfg.answer ? ca : ac;
+}
+
+/* what the rate the line gave at this SNR, with both ends' ceilings, tolerates */
+static int32_t limit_at(const v34dx_t *p, int32_t snr_db10)
+{
+    int r = rx_at(p, rate_n(p, snr_db10));
+    return r > 0 ? v34up_mse_limit(p->cfg.sym_rate, r) : 0;
 }
 
 static void load_mp(v34dx_t *p)
@@ -420,7 +444,7 @@ static void rx_begin_data(v34dx_t *p)
     c.scrambler = (uint8_t)far_poly(p);
     for (k = 0; k < 3; k++) { c.h[k][0] = p->cfg.ask_h[k][0]; c.h[k][1] = p->cfg.ask_h[k][1]; }
     if (v34up_data_begin(&p->up, &c, put_data, p) != 0) { fail(p, DX_ERR_RATE); return; }
-    p->mse_ref = (p->up.rx.mse > 0 ? p->up.rx.mse : 1) << 12;
+    if (!p->in_reneg) p->avg = (p->up.rx.mse > 0 ? p->up.rx.mse : 1) << 12;
     p->rxmode = RX_DATA;
     p->rx_starts++;
     p->b1_bad = 0;
@@ -469,49 +493,62 @@ static int echo_matters(const ec_t *c, int32_t noise)
 static void echo_places(const v34dx_t *p, v34dx_places_t *e)
 {
     e->near_at = p->ecd.delay + ec_peak(&p->ec);
-    e->near_hi = echo_matters(&p->ec, p->steps.noise);
+    e->near_hi = echo_matters(&p->ec, p->memo.noise);
     e->far_at = p->far_on ? p->ecd.delay + p->far_back + ec_peak(&p->fec) : -1;
-    e->far_hi = p->far_on && echo_matters(&p->fec, p->steps.noise);
+    e->far_hi = p->far_on && echo_matters(&p->fec, p->memo.noise);
 }
 
-static void step_retrain(v34dx_t *p)
+static int32_t doubled(int32_t w) { return !w ? HOLD0 : w > HOLD_MAX / 2 ? HOLD_MAX : w * 2; }
+static int may_retrain(const v34dx_t *p) { return !p->memo.hold && !p->memo.barred; }
+
+/* a retrain of ours for the SNR: for a step (rate_down, the search), judged
+ * when data comes back (step_judge); for the watch, held off at once, until
+ * the SNR comes back near the best */
+static void snr_retrain(v34dx_t *p, int why)
 {
-    p->steps.noise = error_power(p, p->up.rx.mse);
-    echo_places(p, &p->steps.at);
-    p->steps.pending = 1;
-    retrain(p, WHY_RX_ERRORS, DX_WHY_SNR_STEP);
+    v34dx_memo_t *m = &p->memo;
+    m->pending = why;
+    if (why == DX_WHY_SNR_STEP) {
+        m->noise = error_power(p, p->up.rx.mse);
+        echo_places(p, &m->at);
+    } else {
+        m->fails++;
+        m->hold = m->wait = doubled(m->wait);
+    }
+    retrain(p, WHY_RX_ERRORS, why);
 }
 
-/* data mode after step_retrain: had the echo moved? */
+/* data mode after a step's retrain: had the echo moved? */
 static void step_judge(v34dx_t *p)
 {
-    v34dx_steps_t *s = &p->steps;
+    v34dx_memo_t *m = &p->memo;
     v34dx_places_t now;
     int n, f;
     echo_places(p, &now);
-    n = now.near_at - s->at.near_at; f = now.far_at - s->at.far_at;
-    s->pending = 0;
-    if (((now.near_hi || s->at.near_hi) && (n > STEP_MOVED || n < -STEP_MOVED))
-        || ((now.far_hi || s->at.far_hi) && (f > STEP_MOVED || f < -STEP_MOVED))) {
-        s->wait = 0;
+    n = now.near_at - m->at.near_at; f = now.far_at - m->at.far_at;
+    m->pending = 0;
+    if (((now.near_hi || m->at.near_hi) && (n > STEP_MOVED || n < -STEP_MOVED))
+        || ((now.far_hi || m->at.far_hi) && (f > STEP_MOVED || f < -STEP_MOVED))) {
+        m->wait = 0;
         return;
     }
-    s->wait = !s->wait ? STEP_HOLD0 : s->wait > STEP_HOLD_MAX / 2 ? STEP_HOLD_MAX : s->wait * 2;
-    s->hold = s->wait;
+    m->hold = m->wait = doubled(m->wait);
 }
 
 static void find_stop(v34dx_t *p) { p->find.on = p->find_wait = p->find_2nd = p->find_noise = p->find_moved = p->find_settle = p->find_tries = p->find_rn = 0; }
 
+/* wrong decisions hide noise at the rate given up: Q_MARGIN_DB10 below the rule */
 static void lower_rate(v34dx_t *p, int32_t now)
 {
-    int32_t snr = now - Q_MARGIN_DB10;
-    int32_t b10 = (snr - V34UP_SNR0_DB10) * 10 / 30;
-    int n = (int)(((int64_t)p->cfg.sym_rate * b10) / 10) / 2400, cur = p->rx_rate / 2400;
+    int n = rate_n(p, now - Q_MARGIN_DB10), cur = p->rx_rate / 2400;
     if (n >= cur) n = cur - 1;
     if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { retrain(p, WHY_RX_ERRORS, DX_WHY_SNR_DECLINED); return; }
     p->line_n = n;
     set_mp_limits(p, 0);
     p->rate_drops++;
+    /* a raise that did not hold */
+    if (p->up_on && clk_diff(p->now, p->up_at) < UP_BACK) p->up_hold = p->up_wait = doubled(p->up_wait);
+    p->up_on = 0;
     stopped(p, DX_BY_NEAR, DX_WHY_SNR_DECLINED);
     start_reneg_tx(p);
 }
@@ -520,7 +557,7 @@ static void lower_rate(v34dx_t *p, int32_t now)
 static void rate_down(v34dx_t *p)
 {
     int32_t now = probe_db10(65536, p->up.rx.mse > 0 ? p->up.rx.mse : 1);
-    int32_t was = probe_db10((int64_t)65536 << 12, p->mse_ref > 0 ? p->mse_ref : 1);
+    int32_t was = probe_db10((int64_t)65536 << 12, p->avg > 0 ? p->avg : 1);
 #ifdef P34D_TRACE
     if (p->cfg.echo_recovery)
         printf("          V.34 rate_down: SNR now %d, lately %d, at training %d, rate's limit %d (0.1 dB)\n",
@@ -534,7 +571,7 @@ static void rate_down(v34dx_t *p)
     p->find_step = was - now >= Q_STEP_DB10;
     if (p->find.on) { p->find_wait = 1; return; }
     if (p->cfg.echo_recovery && p->find_step) {
-        if (!p->steps.hold && !p->steps.barred) { step_retrain(p); return; }
+        if (may_retrain(p)) { snr_retrain(p, DX_WHY_SNR_STEP); return; }
     }
     find_stop(p);
     lower_rate(p, now);
@@ -768,8 +805,8 @@ static void find_fail(v34dx_t *p, int32_t now)
     if (p->in_reneg && !b1) return;             /* its B1 will say */
     find_stop(p);
     if (b1) retrain(p, WHY_OURS, DX_WHY_B1);
-    else if (p->steps.barred || (!moved && (p->steps.hold || !p->find_step))) lower_rate(p, now);
-    else step_retrain(p);
+    else if (p->memo.barred || (!moved && (p->memo.hold || !p->find_step))) lower_rate(p, now);
+    else snr_retrain(p, DX_WHY_SNR_STEP);
 }
 
 /* The echo is where it was, or too quiet to matter: noise, or a jump in what we
@@ -1011,7 +1048,7 @@ static void rx_symbol(v34dx_t *p)
             printf("          V.34 B1 good: %d errors in %d bits, mse %d\n", (int)p->up.vrx.b1_errors, (int)p->up.vrx.b1_bits, (int)r->mse);
 #endif
         if (p->up.rx_ready && !p->in_reneg && r->mse <= p->up.mse_limit)
-            p->mse_ref += ((r->mse << 12) - p->mse_ref) >> 12;
+            p->avg += ((r->mse << 12) - p->avg) >> 12;
         if (p->up.rx_ready && !p->in_reneg && p->up.q_bad == FIND_FROM) find_start(p);
         if (p->cfg.echo_recovery == DX_ECHO_SEARCH) {
             if (p->up.rx_ready && !p->in_reneg && p->up.q_bad == 0 && !p->find.on) keep(p);
@@ -1041,6 +1078,60 @@ static void rx_symbol(v34dx_t *p)
     }
 }
 
+/* ---- the SNR on the long run (DX_ECHO_RETRAIN, _SEARCH) ---- */
+
+static int32_t avg_db10(int32_t avg) { return probe_db10((int64_t)65536 << 12, avg > 0 ? avg : 1); }
+
+/* well below the call's best for long, and too low for the rate that best
+ * gave: retrain. A renegotiation only pauses it: a slide that renegotiates
+ * down every minute or so would otherwise never stay low for W_LOW at a stretch */
+static void watch(v34dx_t *p)
+{
+    v34dx_memo_t *m = &p->memo;
+    if (p->state != DX_DATA || p->in_reneg || !p->up.rx_ready) return;
+    if (p->settle < W_SETTLE) { p->settle++; return; }
+    if (!m->best || p->avg < m->best) m->best = p->avg;
+    /* within 6 dB of the best, or still enough for the rate that the best gave */
+    if (p->avg / 4 < m->best
+        || ((p->now & (W_EVERY - 1)) == 0 && p->avg >> 12 <= limit_at(p, avg_db10(m->best)))) {
+        p->low = 0;
+        if (m->pending == DX_WHY_SNR_LOW) { m->pending = m->fails = 0; m->hold = m->wait = 0; }
+        return;
+    }
+    if (++p->low < W_LOW || !may_retrain(p)) return;
+    p->low = 0;
+    if (m->fails >= W_FAILS) { m->best = p->avg; m->pending = m->fails = 0; m->hold = m->wait = 0; return; }
+#ifdef P34D_TRACE
+    printf("          V.34 watch: SNR %d held 6 dB or more below the call's best %d; retrain\n",
+           avg_db10(p->avg), avg_db10(m->best));
+#endif
+    snr_retrain(p, DX_WHY_SNR_LOW);
+}
+
+/* the SNR has allowed a higher rate than ours for UP_DWELL (one lowered for
+ * noise that has gone, or measured while the echo was out of place): back
+ * up, to no more than training gave and the far end allows */
+static void raise_rate(v34dx_t *p)
+{
+    int n;
+    if ((p->now & (W_EVERY - 1)) != 0) return;
+    if (p->up_on && clk_diff(p->now, p->up_at) >= UP_BACK) { p->up_on = 0; p->up_wait = 0; }
+    if (p->state != DX_DATA || p->in_reneg || !p->up.rx_ready || p->find.on || p->sane_on || p->clearing) { p->up_t = 0; return; }
+    n = rate_n(p, avg_db10(p->avg) + V34UP_SLACK_DB10 - UP_HYST_DB10);
+    if (n > p->line_top) n = p->line_top;
+    if (rx_at(p, n) <= p->rx_rate) { p->up_t = 0; return; }
+    if ((p->up_t += W_EVERY) < UP_DWELL || p->up_hold) return;
+#ifdef P34D_TRACE
+    printf("          V.34 raise: SNR %d allows %d bit/s; renegotiate\n", avg_db10(p->avg), rx_at(p, n));
+#endif
+    p->up_t = 0; p->up_on = 1; p->up_at = p->now;
+    p->line_n = n;
+    set_mp_limits(p, 0);
+    neg_reset(p);
+    stopped(p, DX_BY_NEAR, DX_WHY_RATE_UP);
+    start_reneg_tx(p);
+}
+
 /* ---- the procedure ---- */
 
 int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
@@ -1049,7 +1140,8 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
     int32_t lim;
 
     p->now++; p->t++;
-    if (p->steps.hold > 0) p->steps.hold--;
+    if (p->memo.hold > 0) p->memo.hold--;
+    if (p->up_hold > 0) p->up_hold--;
     if (p->state == DX_FAILED || p->state == DX_RETRAIN) return 0;
 
     if (v34mod_due(&p->mod)) {
@@ -1095,6 +1187,7 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
     }
     find_tick(p);
     find_rn_tick(p);
+    if (p->cfg.echo_recovery) { watch(p); raise_rate(p); }
     if (p->state == DX_FAILED || p->state == DX_RETRAIN) return y;
     /* the far modem's retrain tone; not during our cleardown, which goes on
      * to its own end (DX_ERR_HANGUP) */
@@ -1179,7 +1272,7 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
         } else if (p->tx_ready && p->up.rx_ready) {
             if (p->in_reneg) p->n_reneg++;
             p->in_reneg = 0;
-            if (p->steps.pending) step_judge(p);
+            if (p->memo.pending == DX_WHY_SNR_STEP) step_judge(p);
             find_stop(p);
             p->find_far = p->far_on && echo_matters(&p->fec, error_power(p, p->up.mse_limit));     /* (likely: its history then goes back) */
             enter(p, DX_DATA);

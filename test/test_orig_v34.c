@@ -412,7 +412,7 @@ int main(void)
                 run(8000L * 3);
                 CHECK_EQ_I(to_data(30000), 1);
                 CHECK_EQ_I(A.retrains, k); CHECK_EQ_I(A.v34.dx.n_reneg, 0);
-                CHECK_EQ_I(A.v34.dx.steps.hold, 0); CHECK_EQ_I(A.v34.dx.steps.pending, 0);
+                CHECK_EQ_I(A.v34.dx.memo.hold, 0); CHECK_EQ_I(A.v34.dx.memo.pending, 0);
                 run(8000L * 8);
             }
             data_ok(3);
@@ -427,7 +427,7 @@ int main(void)
             for (k = 0; k < 3; k++) {
                 int rx0 = A.rx_bitrate, hold, renegs;
                 if (k == 2) {
-                    A.v34.dx.steps.hold = 0;
+                    A.v34.dx.memo.hold = 0;
                     CHECK_EQ_I(answer_retrain(&A), 0);          /* back to the full rate */
                     CHECK_EQ_I(to_data(30000), 1);
                     run(8000L * 5);
@@ -436,7 +436,7 @@ int main(void)
                 renegs = A.v34.dx.n_reneg;
                 L.c.noise = 60; run(8000L * 3); L.c.noise = was;
                 CHECK_EQ_I(to_data(30000), 1);
-                hold = A.v34.dx.steps.hold;
+                hold = A.v34.dx.memo.hold;
                 renegs = A.v34.dx.n_reneg - renegs;
                 printf("  burst %d: answerer %d retrains, %d renegotiations since; receives %d bit/s (was %d); hold %.0f s\n",
                        k + 1, A.retrains, renegs, A.rx_bitrate, rx0, hold / 8000.0);
@@ -460,9 +460,10 @@ int main(void)
             for (t = 0; t < 8000L * 25; t += 8) { run(8); sum += A.v34.dx.up.rx.mse_acc / 256.0; }
             sum /= 8000.0 * 25 / 8;
             printf("  after 25 s of data: the watch's average error %.2f, its best %.2f; the receiver's %.2f\n",
-                   A.v34.w.avg / 16777216.0, A.v34.w.best / 16777216.0, sum);
-            CHECK(A.v34.w.best / 16777216.0 > 0.9 * sum);   /* settled, and near the average on a steady line */
-            CHECK(A.v34.w.avg / 16777216.0 > 0.95 * sum); CHECK(A.v34.w.avg / 16777216.0 < 1.05 * sum);
+                   A.v34.dx.avg / 4096.0, A.v34.dx.memo.best / 4096.0, sum);
+            CHECK(A.v34.dx.memo.best / 4096.0 > 0.9 * sum);     /* settled, and near the average on a steady line */
+            /* (followed while within the rate's limit: a little under the mean) */
+            CHECK(A.v34.dx.avg / 4096.0 > 0.9 * sum); CHECK(A.v34.dx.avg / 4096.0 < 1.05 * sum);
             L.c.d_ac += 160;
             for (t = 0; t < 8000L * 15 && !(A.v34.state == V34A_TRAINING && A.v34.dx.state >= DX_P3_J); t += 8) run(8);
             CHECK_EQ_I(A.v34.dx.state >= DX_P3_J, 1);
@@ -512,30 +513,34 @@ int main(void)
          * retrain would stop the data for nothing */
         if (call_up("far echo, once better than it needs", &lc, 0, 0, 24000)) {
             run(8000L * 25);
-            A.v34.w.best = A.v34.w.avg / 7;
+            A.v34.dx.memo.best = A.v34.dx.avg / 7;
             run(8000L * 60);
-            CHECK_EQ_I(A.retrains, 0); CHECK(A.v34.w.low < 1024);
+            CHECK_EQ_I(A.retrains, 0); CHECK(A.v34.dx.low < 1024);
             /* and below that */
             L.c.noise = 8 * good.noise;
             for (t = 0; t < 8000L * 90 && A.retrains == 0; t += 800) run(800);
             printf("  8 dB below the watch's best: no retrain; the SNR too low for the rate too: retrained %.0f s later\n", t / 8000.0);
             CHECK_EQ_I(A.retrains, 1);
         }
-        /* three of the watch's retrains in a row did not help: it takes the
-         * SNR now for the best, and starts over, its wait too */
+        /* three of the watch's retrains in a row did not help, at both ends
+         * (the caller watches too): it takes the SNR now for the best, and
+         * starts over, its wait too */
         if (call_up("far echo, then more noise", &lc, 0, 0, 24000)) {
             int64_t best;
             run(8000L * 25);
-            best = A.v34.w.best;
+            best = A.v34.dx.memo.best;
             CHECK_EQ_I(answer_retrain(&A), 0);
+            for (t = 0; t < 8000 && O.e.v34.dx.state == DX_DATA; t++) run(1);  /* (in data, its SNR good: helped) */
+            A.v34.dx.memo.fails = O.e.v34.dx.memo.fails = 3;
+            A.v34.dx.memo.pending = O.e.v34.dx.memo.pending = DX_WHY_SNR_LOW;
+            A.v34.dx.memo.wait = O.e.v34.dx.memo.wait = 1920000;
             L.c.noise = 15 * good.noise;
-            A.v34.w.fails = 3; A.v34.w.hold = 1920000; A.v34.w.since = 1920000;
             CHECK_EQ_I(to_data(30000), 1);
             run(8000L * 60);
             printf("  more noise for good: the watch's best error %.1f, was %.1f\n",
-                   A.v34.w.best / 16777216.0, best / 16777216.0);
+                   A.v34.dx.memo.best / 4096.0, best / 4096.0);
             CHECK_EQ_I(A.retrains, 1);
-            CHECK(A.v34.w.best > 4 * best); CHECK_EQ_I(A.v34.w.fails, 0); CHECK_EQ_I(A.v34.w.hold, 0);
+            CHECK(A.v34.dx.memo.best > 4 * best); CHECK_EQ_I(A.v34.dx.memo.fails, 0); CHECK_EQ_I(A.v34.dx.memo.hold, 0);
         }
         echo_recovery = DX_ECHO_RENEGOTIATE;
         lc = good; lc.loop = LOOP_LONG; lc.nloop = 3;

@@ -31,7 +31,9 @@
   jump +160, the far end renegotiates 0.3 s later, far echo 0.06: 0 retrains, 1 renegotiations, moved 1 times
   jump +160, the far end renegotiates 0.3 s later, far echo 0.20: 0 retrains, 1 renegotiations, moved 1 times
   the echo moves during a renegotiation: 0 retrains, 1 renegotiations, moved 1 times
-  noise that stays: 0 retrains, 16800 / 16800 bit/s (was 28800)
+  noise that stays: 0 retrains, 21600 / 21600 bit/s (was 28800)
+  rate lowered, the SNR back: 0 retrains, 2 renegotiations, 7200 bit/s, then 28800 after 11.0 s (was 28800)
+  then noise for 4 s: 16800 bit/s, raised again 58.8 s later
   near echo +30 samples: near canceller 0 -> 30, far 2362 -> 2362; 0 retrains
-  no echo at the far end, noise: 0 retrains, 1 renegotiations
-echo_search: 506 checks, 0 failures
+  no echo at the far end, noise: 0 retrains, 2 renegotiations, 28800 bit/s (was 28800)
+echo_search: 527 checks, 0 failures

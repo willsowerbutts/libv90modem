@@ -274,15 +274,18 @@ typedef void (*v90m_event_fn)(void *user, v90m_event ev);
  * a VoIP jitter buffer grows by a packet, is no longer cancelled, and a lower
  * rate does not mend that. A slower decline renegotiates, whichever this is. */
 typedef enum {
-    V90M_ECHO_RENEGOTIATE = 0,  /* renegotiate to a lower rate, as 0.6 did: the cancellers are
+    V90M_ECHO_RENEGOTIATE = 0,  /* renegotiate to a lower rate, as 0.7 did: the cancellers are
                                    trained again only if the far end retrains. For lines whose
                                    echo cannot move */
     V90M_ECHO_RETRAIN,          /* retrain (some 8 s), also when a renegotiation's training
                                    fails (which would end the call). For paths whose echo can
-                                   move. A retrain that finds it where it was holds the next
-                                   off for 1 minute, doubling up to 16. Answering, also when
-                                   the SNR has stayed 6 dB or more below the call's best, and
-                                   too low for the rate it gave, for 30 s. */
+                                   move. Also when the SNR has stayed 6 dB or more below the
+                                   call's best, and too low for the rate it gave, for 30 s. A
+                                   retrain that did not mend what it was for holds the next off
+                                   for 1 minute, doubling up to 16. And a receive rate lowered
+                                   goes back up, to no more than training gave, once the SNR
+                                   has allowed it for 10 s (a minute, doubling, after a raise
+                                   that did not hold) */
     V90M_ECHO_SEARCH            /* search for where the echo is now, up to 40 ms either way and
                                    over 0.2 to 2 s, move its canceller there and put the receiver
                                    back as it was, all without a word to the far end: some 1 s of
@@ -477,7 +480,8 @@ typedef enum {
     V90M_STOP_SNR_LOW,          /* near end: well below the call's best for long (V90M_ECHO_RETRAIN, _SEARCH) */
     V90M_STOP_NO_SIGNAL,        /* near end: nothing is being received */
     V90M_STOP_B1,               /* near end: a renegotiation's training failed (V90M_ECHO_RETRAIN, _SEARCH) */
-    V90M_STOP_TIMEOUT           /* near end: training did not complete in time */
+    V90M_STOP_TIMEOUT,          /* near end: training did not complete in time */
+    V90M_STOP_RATE_UP           /* near end: the SNR allows a higher rate again (V90M_ECHO_RETRAIN, _SEARCH) */
 } v90m_stop;
 
 typedef struct {

@@ -37,7 +37,8 @@ typedef char v90m_check_stop[(SAME(V90M_SIDE_NEAR, DX_BY_NEAR) && SAME(V90M_SIDE
                               && SAME(V90M_STOP_ASKED, DX_WHY_ASKED) && SAME(V90M_STOP_CLEARDOWN, DX_WHY_CLEARDOWN)
                               && SAME(V90M_STOP_SNR_DECLINED, DX_WHY_SNR_DECLINED) && SAME(V90M_STOP_SNR_STEP, DX_WHY_SNR_STEP)
                               && SAME(V90M_STOP_SNR_LOW, DX_WHY_SNR_LOW) && SAME(V90M_STOP_NO_SIGNAL, DX_WHY_NO_SIGNAL)
-                              && SAME(V90M_STOP_B1, DX_WHY_B1) && SAME(V90M_STOP_TIMEOUT, DX_WHY_TIMEOUT)) ? 1 : -1];
+                              && SAME(V90M_STOP_B1, DX_WHY_B1) && SAME(V90M_STOP_TIMEOUT, DX_WHY_TIMEOUT)
+                              && SAME(V90M_STOP_RATE_UP, DX_WHY_RATE_UP)) ? 1 : -1];
 
 /* the strictest alignment any member can need: where a v90m_align lands
  * after a char */

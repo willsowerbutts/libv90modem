@@ -15,18 +15,22 @@ Added (both roles):
   received SNR falls suddenly in data mode, as when a VoIP jitter buffer
   moves our echo out of the cancellers' reach. `V90M_ECHO_RENEGOTIATE` (0):
   a lower rate, as before. `V90M_ECHO_RETRAIN`: a retrain, also
-  when a renegotiation's training fails. A retrain that finds the echo where
-  it was holds further ones off for 1 minute, doubling up to 16; nor does it
+  when a renegotiation's training fails. A retrain that did not mend what it
+  was for holds further ones off for 1 minute, doubling up to 16; nor does it
   use up the last retrains that a call begun as V.90 has in a row.
   `V90M_ECHO_SEARCH`, the default: a search for where the echo is now, its
   canceller moved there and the receiver put back as it was, with nothing
   sent; packets lost on their way to us too, which move the echo and the far
   end's data. `v90m-replay -R HOW` sets it; it is `renegotiate` there
   otherwise.
-- Answering, `V90M_ECHO_RETRAIN` (and `V90M_ECHO_SEARCH`) also retrains when
-  the SNR has stayed 6 dB or more below the call's best for 30 s, and too
-  low for the rate that gave, as after a retrain that trained while the path
-  was still moving; less and less often while that does not help.
+- `V90M_ECHO_RETRAIN` (and `V90M_ECHO_SEARCH`) also retrains when the SNR
+  has stayed 6 dB or more below the call's best for 30 s, and too low for
+  the rate that gave, as after a retrain that trained while the path was
+  still moving; less and less often while that does not help.
+- `V90M_ECHO_RETRAIN` (and `V90M_ECHO_SEARCH`): a receive rate lowered goes
+  back up, to no more than training gave, once the SNR has allowed it for
+  10 s (`V90M_STOP_RATE_UP`): after noise that has gone, or a rate set while
+  the echo was out of place. `V90M_ECHO_RENEGOTIATE` lowers only, as 0.7.
 - `v90m_stats.stop_by` and `stop_why` (appended): in V.34, which end last
   stopped the data (a rate renegotiation, a retrain, a cleardown) and why.
 

@@ -423,7 +423,7 @@ int main(void)
         a.echo_recovery = DX_ECHO_RETRAIN;
         pair_init(&a, &c, &CLEAN);
         CHECK_EQ_I(pair_to_data(8000), 1); pair_run(8000);
-        if (k == 0) P.a.steps.hold = 480000; else P.a.steps.barred = 1;
+        if (k == 0) P.a.memo.hold = 480000; else P.a.memo.barred = 1;
         P.line.c.noise_a = 1500.0 / pow(10, 27 / 20.0);
         pair_run(8000L * 6);
         CHECK_EQ_I(P.a.state, DX_DATA); CHECK_EQ_I(P.c.state, DX_DATA);

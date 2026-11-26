@@ -236,11 +236,11 @@ int main(void)
     CHECK_EQ_I(to_data(25000), 1);
     for (t = 0; t < 5; t++) {
         run(8000L * 12);
-        A.v34.dx.steps.hold = 0;
+        A.v34.dx.memo.hold = 0;
         L.c.noise = 60; run(8000L * 3); L.c.noise = 0;
         CHECK_EQ_I(to_data(15000), 1);
         CHECK(A.rt_recent <= 2);
-        if (t == 0) CHECK_EQ_I(A.v34.dx.steps.wait, 480000);     /* it outlived V.90's Phase 2 */
+        if (t == 0) CHECK_EQ_I(A.v34.dx.memo.wait, 480000);     /* it outlived V.90's Phase 2 */
     }
     printf("  5 bursts of noise: %d retrains, %d still counted\n", A.retrains, A.rt_recent);
     CHECK(A.retrains >= 2 && A.retrains <= 3);
@@ -254,7 +254,7 @@ int main(void)
     start(ALL, 0, 0, 0, 0, 0, 0);
     CHECK_EQ_I(to_data(25000), 1);
     run(8000L * 25);
-    CHECK(A.v34.w.best > 0);
+    CHECK(A.v34.dx.memo.best > 0);
     CHECK_EQ_I(answer_retrain(&A), 0);
     L.c.noise = 60;
     CHECK_EQ_I(to_data(15000), 1);
@@ -265,7 +265,7 @@ int main(void)
     printf("  a retrain that trained badly: the watch retrained %.0f s after it had one to spare\n", t / 8000.0);
     CHECK_EQ_I(A.retrains, 2);
     CHECK_EQ_I(to_data(15000), 1);
-    CHECK_EQ_I(A.v34.w.fails, 1); CHECK_EQ_I(A.v34.w.hold, 480000);
+    CHECK_EQ_I(A.v34.dx.memo.fails, 1); CHECK_EQ_I(A.v34.dx.memo.wait, 480000);
     echo_recovery = DX_ECHO_RENEGOTIATE;
 
     /* ---- the caller asks for the high carrier and a pre-emphasis filter;
