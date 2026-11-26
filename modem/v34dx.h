@@ -135,6 +135,11 @@ typedef struct {
     int32_t     far_rtd;            /* the far echo's lag past the near one, samples: cfg.rtd,
                                        less our own path's delay when cfg.rtd_has_io (from
                                        Phase 3's TRN on). cfg.rtd stays whole: the time limits */
+    int         far_back;           /* the far canceller's window starts this many samples
+                                       before the near one's (during the far search: the near
+                                       delay, kept while the search uses ecd.delay) */
+    int         far_search;         /* Phase 2's round trip is past the near search's reach:
+                                       Phase 3 also searches for the far echo near it */
     /* ---- receive ---- */
     sdet_t      sdet;
     v34up_t     up;                 /* the receiver; up.rx_ready: data */

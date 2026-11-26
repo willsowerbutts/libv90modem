@@ -202,6 +202,14 @@ Changed, behaviour: none. Every call is as in 0.7.0: the golden outputs,
 the replay proof and the bench hashes are 0.7.0's (the new test lines
 aside).
 
+Changed (V.34, both roles):
+- When the round trip is past 160 ms (a packet network), the far echo is
+  searched for in Phase 3, the start-up's and every retrain's, rather than
+  taken to be at the round trip Phase 2 measured: a jitter buffer may have
+  moved it since. TRN is longer for the search, by 0.2 to 0.5 s. A calling
+  modem without a far echo no longer loses downstream there (0.6.0's
+  docs/limits.md: 12000 bit/s at 400 ms).
+
 ## 0.7.0 (2026-11-26)
 
 Includes the changes of 0.6.2-rc1 (below: the opt-in V.34 transmit cap
