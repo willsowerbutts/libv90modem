@@ -38,7 +38,7 @@ typedef char v90m_check_stop[(SAME(V90M_SIDE_NEAR, DX_BY_NEAR) && SAME(V90M_SIDE
                               && SAME(V90M_STOP_SNR_DECLINED, DX_WHY_SNR_DECLINED) && SAME(V90M_STOP_SNR_STEP, DX_WHY_SNR_STEP)
                               && SAME(V90M_STOP_SNR_LOW, DX_WHY_SNR_LOW) && SAME(V90M_STOP_NO_SIGNAL, DX_WHY_NO_SIGNAL)
                               && SAME(V90M_STOP_B1, DX_WHY_B1) && SAME(V90M_STOP_TIMEOUT, DX_WHY_TIMEOUT)
-                              && SAME(V90M_STOP_RATE_UP, DX_WHY_RATE_UP)) ? 1 : -1];
+                              && SAME(V90M_STOP_RATE_UP, DX_WHY_RATE_UP) && SAME(V90M_STOP_TX_SLIP, DX_WHY_TX_SLIP)) ? 1 : -1];
 
 /* the strictest alignment any member can need: where a v90m_align lands
  * after a char */
@@ -378,7 +378,8 @@ static inline void after(v90m_t *m, int orig)
          * far end's, which stops data for good: a cleardown never counts */
         if (!moving) {
             m->reneg_pending = connected && !retraining_of(m, orig) && !failed
-                               ? (uint8_t)(orig ? orig_reneg_cev(&m->u.o) : answer_reneg_cev(&m->u.a)) : 0;
+                               ? (uint8_t)(ev->flags & CEV_HOST_RN ? CEV_HOST : orig ? orig_reneg_cev(&m->u.o) : answer_reneg_cev(&m->u.a)) : 0;
+            ev->flags &= (uint8_t)~CEV_HOST_RN;
             m->reneg_at = ev->now - 1;  /* the clock the engines saw in this sample */
         } else if (m->reneg_pending) {
             m->renegotiations++;
@@ -478,6 +479,18 @@ int v90m_retrain(v90m_t *m)
     was = ev->flags; ev->flags |= CEV_HOST_DUE;
     r = ORIGINATING(m) ? orig_retrain(&m->u.o) : answer_retrain(&m->u.a);
     if (r != 0) { ev->flags = (uint8_t)((ev->flags & ~CEV_HOST_DUE) | (was & CEV_HOST_DUE)); return V90M_ESTATE; }
+    return V90M_OK;
+}
+
+int v90m_renegotiate(v90m_t *m)
+{
+    callev_t *ev;
+    int r;
+    if (!m) return V90M_EINVAL;
+    r = ORIGINATING(m) ? orig_renegotiate(&m->u.o, 0) : answer_renegotiate(&m->u.a);
+    if (r != 0) return V90M_ESTATE;
+    ev = ORIGINATING(m) ? &m->u.o.ev : &m->u.a.ev;
+    ev->flags |= CEV_HOST_RN;           /* its data stop, when it comes, is the host's */
     return V90M_OK;
 }
 

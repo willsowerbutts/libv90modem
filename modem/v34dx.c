@@ -622,9 +622,11 @@ static void sane_start(v34dx_t *p)
 #define SKIP_UNIT 80
 #define SKIP_MAX  4
 #define SKIP_TOL  12                    /* of PH_STEPS, 4 degrees */
+#define TX_SLIP_TOL 4                   /* samples: what the search may be out by */
+static void find_reneg(v34dx_t *p);
 static void skipped(v34dx_t *p)
 {
-    int32_t n, best = 0, least = INT32_MAX, sym, off, way;
+    int32_t n, best = 0, least = INT32_MAX, sym, off, way, slip;
     for (n = -SKIP_MAX; n <= SKIP_MAX; n++) {
         if (n * SKIP_UNIT * p->cfg.sym_rate % 8000 != 0) continue;
         sym = n * SKIP_UNIT * p->cfg.sym_rate / 8000;
@@ -639,10 +641,18 @@ static void skipped(v34dx_t *p)
         if (n != 0 && way > 2 * SKIP_UNIT) continue;
         if (way < least || n == 0) { least = n == 0 ? way / 4 : way; best = sym; }
     }
+    slip = p->find_by + best * 8000 / p->cfg.sym_rate;
 #ifdef P34D_TRACE
-    printf("          V.34 resumed: echo moved %d, so the far end's signal skipped %d symbols\n", p->find_by, (int)best);
+    printf("          V.34 resumed: echo moved %d, so the far end's signal skipped %d symbols, ours %d samples\n", p->find_by, (int)best, (int)slip);
 #endif
     if (best) v34_rx_skip(&p->up.vrx, best);
+    /* The rest of the move was on the way to the far end: its receiver can
+     * stay locked out of step with our frames and decode nothing right, never
+     * knowing (a Sportster does not look) */
+    if (slip > TX_SLIP_TOL || slip < -TX_SLIP_TOL) {
+        find_reneg(p);
+        stopped(p, DX_BY_NEAR, DX_WHY_TX_SLIP);
+    }
 }
 
 static void resume(v34dx_t *p)

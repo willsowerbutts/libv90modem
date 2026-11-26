@@ -1258,6 +1258,7 @@ void v42ec_get_status(const v42ec_t *e, v42ec_status_t *st)
         st->attn_tx = m->attn_tx; st->attn_rx = m->attn_rx;
         st->rx_unknown = m->rx_unknown; st->rx_unknown_id = m->rx_unknown_id;
         st->peer_ld_reason = m->peer_ld_reason;
+        st->peer_busy = m->credit == 0;
         return;
     }
     st->k_tx = l->k_tx; st->k_rx = l->k_rx;
@@ -1278,6 +1279,7 @@ void v42ec_get_status(const v42ec_t *e, v42ec_status_t *st)
     st->rx_i = l->rx_i; st->rx_i_dropped = l->rx_i_dropped;
     st->tx_rej = l->tx_rej; st->rx_rej = l->rx_rej;
     st->t401_expiries = l->t401_expiries; st->violations = l->violations;
+    st->peer_busy = l->peer_busy;
     if (e->comp_alg != V42EC_COMP_NONE) {
         if (e->comp_tx) ops(e)->enc_counts(e, &st->comp_in, &st->comp_out);
         if (e->comp_rx) ops(e)->dec_counts(e, &st->decomp_in, &st->decomp_out);

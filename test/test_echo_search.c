@@ -33,7 +33,7 @@ static void p_put(void *u, int bit)
 }
 
 static answer_t A; static orig_t O; static line34_t L; static prbs_t PA, PO;
-static int a_mute, io_unknown, owe, periodic;
+static int a_mute, io_unknown, owe, periodic, o_rec = DX_ECHO_SEARCH;
 
 static int16_t a_tick(void *u, int16_t rx) { int16_t y = answer_tick((answer_t *)u, rx); return a_mute ? 0 : y; }
 static int16_t o_tick(void *u, int16_t rx) { return orig_tick((orig_t *)u, rx); }
@@ -84,7 +84,7 @@ static int up(const line34_cfg *lc)
     answer_v90_line(&A, io_unknown ? -1 : lc->io_delay, 0, 0);
     memset(&oc, 0, sizeof oc);
     oc.level = 3000; oc.modes = MODES; oc.getbit = p_get; oc.putbit = p_put; oc.user = &PO;
-    oc.echo_recovery = DX_ECHO_SEARCH;
+    oc.echo_recovery = o_rec;
     orig_init(&O, &oc);
     line34_init(&L, lc);
     a_mute = owe = periodic = 0;
@@ -150,6 +150,26 @@ int main(void)
         /* what was lost on its way to us is nothing to the far end */
         if (lost) { CHECK_EQ_I(A.v34.dx.n_reneg, 0); CHECK_EQ_I(stopped, 0); }
         data_ok();
+    }
+
+    /* the path from us grows by whole symbols and the echo with it, as a
+     * jitter buffer does: the far end's receiver stays locked, but out of step
+     * with our frames, and one that does not look (DX_ECHO_RENEGOTIATE, a
+     * Sportster) decodes its data wrong for good. A renegotiation of ours
+     * begins the frames again */
+    for (k = 0; k < 2; k++) {
+        static const int by[2] = { 80, -80 };
+        line_cfg(&lc, 0.06);
+        o_rec = DX_ECHO_RENEGOTIATE;
+        if (!up(&lc)) { o_rec = DX_ECHO_SEARCH; continue; }
+        rx0 = A.rx_bitrate; tx0 = A.bitrate;
+        L.c.d_ac += by[k]; owe += by[k];
+        run(8000L * 12);
+        printf("  jump %+d, a far end that does not look: %d retrains, %d renegotiations, canceller moved %d times, %d / %d bit/s (was %d / %d)\n",
+               by[k], A.retrains, A.v34.dx.n_reneg, A.v34.dx.finds, A.rx_bitrate, A.bitrate, rx0, tx0);
+        CHECK_EQ_I(A.retrains, 0); CHECK(A.v34.dx.n_reneg >= 1); CHECK_EQ_I(A.v34.dx.finds >= 1, 1);
+        data_ok();
+        o_rec = DX_ECHO_SEARCH;
     }
 
     /* a far end's clock that differs by as much as V.34 allows, and the loss

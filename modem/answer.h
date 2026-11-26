@@ -340,6 +340,8 @@ int     answer_rtd(const answer_t *a);
 int     answer_v34_echo(const answer_t *a, v34dx_echo_t *e);
 /* V.92, V.90 or V.34 data mode: start a retrain. Returns 0, or -1. */
 int     answer_retrain(answer_t *a);
+/* V.34 in data mode: a rate renegotiation, the limits as they are; 0, or -1 */
+int     answer_renegotiate(answer_t *a);
 /* 1 while the modem carries user data in both directions: connected, not
  * retraining, and (V.90, V.92) not inside a rate renegotiation. */
 int     answer_moving(const answer_t *a);

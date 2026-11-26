@@ -33,6 +33,19 @@ Added (both roles):
   the echo was out of place. `V90M_ECHO_RENEGOTIATE` lowers only, as 0.7.
 - `v90m_stats.stop_by` and `stop_why` (appended): in V.34, which end last
   stopped the data (a rate renegotiation, a retrain, a cleardown) and why.
+- `V90M_ECHO_SEARCH`: when the echo moved by more than what we receive
+  skipped, the rest slipped on its way to the far end, whose receiver can
+  stay locked out of step with our frames and decode nothing right without
+  knowing it (a U.S. Robotics Sportster behind an ATA whose jitter buffer
+  grew 10 ms: its frames went unacknowledged until V.42 gave up). A
+  renegotiation of ours follows (`V90M_STOP_TX_SLIP`).
+- `v90m_ec_status.peer_busy` (appended): the far end cannot take our data
+  now (LAPM's RNR, MNP's credit 0), so its T401 expiries are flow control.
+- `v90m_renegotiate(m)`: a rate renegotiation, V.34 either role and the
+  calling V.90 / V.92, for a host that sees its frames go unacknowledged;
+  counted as the host's in `v90m_get_restarts`. V.34's raise and its
+  renegotiation after a slip are counted as ours (`V90M_CAUSE_OURS`), not
+  the receiver's errors.
 
 Changed:
 - `V90M_MEM_SIZE` is 120 KiB (was 108), `v90m_mem_size()` 116808 on x86-64

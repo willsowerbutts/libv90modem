@@ -310,6 +310,11 @@ int answer_cleardown(answer_t *a) { return a->s->cleardown ? a->s->cleardown(a) 
 
 int answer_retrain(answer_t *a) { return a->s->retrain ? a->s->retrain(a) : -1; }
 
+int answer_renegotiate(answer_t *a)
+{
+    return a->phase == ANS_V34 && a->connected && !a->retraining ? v34ans_renegotiate(&a->v34, 0) : -1;
+}
+
 int answer_moving(const answer_t *a)
 {
     if (!a->connected || a->retraining) return 0;
@@ -326,7 +331,7 @@ int answer_reneg_cev(const answer_t *a)
     case ANS_V92:   /* its Ru, our Rd asked for, or ours to drop the upstream */
         return a->u.v92.reneg_ours == 0 ? CEV_FAR : a->u.v92.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
     case ANS_V34:   /* the caller's S heard (DX_RN_S), else ours: rate_down's or raise_rate's */
-        return a->v34.dx.state == DX_RN_S ? CEV_FAR : a->v34_stop.why == DX_WHY_RATE_UP ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
+        return a->v34.dx.state == DX_RN_S ? CEV_FAR : a->v34_stop.why == DX_WHY_RATE_UP || a->v34_stop.why == DX_WHY_TX_SLIP ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
     case ANS_X2: case ANS_K56:      /* only the client renegotiates */
         return CEV_FAR;
     default:

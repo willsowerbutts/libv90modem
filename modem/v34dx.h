@@ -139,7 +139,8 @@ enum {
     DX_WHY_NO_SIGNAL,   /* near: nothing received */
     DX_WHY_B1,          /* near: B1 of a renegotiation wrong (DX_ECHO_RETRAIN) */
     DX_WHY_TIMEOUT,     /* near: training did not complete in time */
-    DX_WHY_RATE_UP      /* near: the SNR allows more than the rate (raise) */
+    DX_WHY_RATE_UP,     /* near: the SNR allows more than the rate (raise) */
+    DX_WHY_TX_SLIP      /* near: the path to the far end slipped (DX_ECHO_SEARCH) */
 };
 typedef struct { uint8_t by, why; } v34dx_stop_t;
 

@@ -71,7 +71,7 @@ static int16_t noise(int rms)
     return (int16_t)((int64_t)s * rms / 65536);     /* the sum's RMS is 2 x 32768 */
 }
 
-enum { ASK_RENEG, NOISE, RETRAIN_CALLER, RETRAIN_ANSWERER };
+enum { ASK_RENEG, NOISE, RETRAIN_CALLER, RETRAIN_ANSWERER, RENEG_ANSWERER };
 
 /* the call to data mode in conn, one event 1 s later, then until both ends
  * have moved data again for 2 s (at most 40 s); the stops seen */
@@ -106,6 +106,7 @@ static void call(const char *name, unsigned mods, int conn, int what, int nrms, 
                 case ASK_RENEG: CHECK_EQ_I(orig_renegotiate(v90m__orig(cl.m), 0), 0); break;
                 case NOISE: rms = nrms; break;
                 case RETRAIN_CALLER: CHECK_EQ_I(v90m_retrain(cl.m), V90M_OK); cl.rt_ms = (k + 1) / 8; break;
+                case RENEG_ANSWERER: CHECK_EQ_I(v90m_renegotiate(an.m), V90M_OK); break;
                 default: CHECK_EQ_I(v90m_retrain(an.m), V90M_OK); an.rt_ms = (k + 1) / 8; break;
                 }
             }
@@ -115,7 +116,8 @@ static void call(const char *name, unsigned mods, int conn, int what, int nrms, 
         }
         printf("  %s: %s at %ld ms; data stopped at %ld ms (caller), %ld ms (answerer); %s\n", name,
                what == ASK_RENEG ? "the caller's renegotiation asked" : what == NOISE ? "noise into the answerer"
-               : what == RETRAIN_CALLER ? "v90m_retrain on the caller" : "v90m_retrain on the answerer",
+               : what == RETRAIN_CALLER ? "v90m_retrain on the caller" : what == RENEG_ANSWERER ? "v90m_renegotiate on the answerer"
+               : "v90m_retrain on the answerer",
                k_ev / 8, cl.stop_ms, an.stop_ms, k == k_end ? "data again both ways" : "not back in data");
         CHECK_EQ_I(k, k_end);
         show("caller", &cl, rc);
@@ -167,6 +169,19 @@ int main(void)
     CHECK(a.reneg_ours >= 1); CHECK_EQ_I(a.reneg_far, 0); CHECK_EQ_I(c.reneg_ours, 0); CHECK(c.reneg_far >= a.reneg_ours);
     CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
     CHECK_EQ_I(a.last, V90M_CAUSE_RX_ERRORS); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
+
+    /* v90m_renegotiate (0.8.0): the host's, the far end's on the other end */
+    call("V.34", v34, V90M_CONN_V34, RENEG_ANSWERER, 0, &c, &a);
+    CHECK_EQ_I(a.reneg_ours, 1); CHECK_EQ_I(a.reneg_far, 0); CHECK_EQ_I(a.last, V90M_CAUSE_HOST); CHECK_EQ_I(a.last_retrain, 0);
+    CHECK_EQ_I(c.reneg_ours, 0); CHECK_EQ_I(c.reneg_far, 1); CHECK_EQ_I(c.last, V90M_CAUSE_FAR);
+    CHECK_EQ_I(c.retrain_ours + c.retrain_far + a.retrain_ours + a.retrain_far, 0);
+    {
+        end_t e;
+        end_init(&e, V90M_ROLE_ANSWER, v34);
+        CHECK_EQ_I(v90m_renegotiate(e.m), V90M_ESTATE);     /* not in data mode */
+        CHECK_EQ_I(v90m_renegotiate(NULL), V90M_EINVAL);
+        v90m_destroy(e.m); v90m_async_destroy(e.a);
+    }
 
     /* v90m_retrain: the host's, the far end's on the other end */
     call("V.34", v34, V90M_CONN_V34, RETRAIN_ANSWERER, 0, &c, &a);

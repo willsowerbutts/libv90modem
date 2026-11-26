@@ -24,7 +24,7 @@
  * putbit, on_event) are only ever made from inside v90m_process_*() on the
  * calling thread.
  *
- * What a callback may do to the modem that calls it: v90m_retrain,
+ * What a callback may do to the modem that calls it: v90m_retrain, v90m_renegotiate,
  * v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
  * v90m_get_v34_cap, v90m_get_restarts, v90m_get_k56, v90m_get_qc (and anything on another object: every v90m_ec_* and
  * v90m_async_* function).
@@ -406,6 +406,13 @@ int      v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n
  * or one the receiver needs), ends the call with V90M_END_RETRAIN_FAILED
  * (the receiver's after a cleardown, V.90 9.7 / V.92 9.11). */
 int      v90m_retrain(v90m_t *m);
+/* Ask for a rate renegotiation (added in 0.8.0): V.34 in data mode, either
+ * role, and the V.90 / V.92 caller; the rates within the limits as they are.
+ * Some 0.5 s without data, where a retrain takes 8; it begins both ends'
+ * frames again, as for a receiver at the far end that has lost its place in
+ * ours and decodes nothing right while it stays locked. V90M_OK, or
+ * V90M_ESTATE (another modulation, not in data mode, or one under way). */
+int      v90m_renegotiate(v90m_t *m);
 /* Hang up, telling the far modem where the modulation has a way to (V.90
  * 9.7, V.92 9.11, V.34 11.7, either role): V90M_OK when that has begun
  * (V90M_EV_ENDED follows within a fraction of a second; V.92 answering: the
@@ -481,7 +488,9 @@ typedef enum {
     V90M_STOP_NO_SIGNAL,        /* near end: nothing is being received */
     V90M_STOP_B1,               /* near end: a renegotiation's training failed (V90M_ECHO_RETRAIN, _SEARCH) */
     V90M_STOP_TIMEOUT,          /* near end: training did not complete in time */
-    V90M_STOP_RATE_UP           /* near end: the SNR allows a higher rate again (V90M_ECHO_RETRAIN, _SEARCH) */
+    V90M_STOP_RATE_UP,          /* near end: the SNR allows a higher rate again (V90M_ECHO_RETRAIN, _SEARCH) */
+    V90M_STOP_TX_SLIP           /* near end: what we send slipped on its way, so the far end's
+                                   receiver is out of step with our frames (V90M_ECHO_SEARCH) */
 } v90m_stop;
 
 typedef struct {
@@ -859,6 +868,9 @@ typedef struct {
     unsigned long rx_unknown;       /* MNP: valid frames of an unknown type */
     int rx_unknown_id;              /* MNP: the first octet of the last of them */
     int peer_ld_reason;             /* MNP: the reason in the far end's LD, 0 none */
+    int peer_busy;                  /* (appended in 0.8.0) the far end cannot take our data
+                                       now: LAPM's RNR, MNP's credit 0. Its T401 expiries are
+                                       not a link in trouble (nor counted toward N400) */
 } v90m_ec_status;
 
 void        v90m_ec_cfg_default(v90m_ec_cfg *cfg, int originator);

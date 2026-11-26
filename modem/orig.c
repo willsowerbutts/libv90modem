@@ -586,7 +586,7 @@ int orig_snr_db10(const orig_t *o)
 int orig_reneg_cev(const orig_t *o)
 {
     if (o->phase == ORIG_V34)       /* the answerer's S heard (DX_RN_S), else ours: rate_down's or raise_rate's */
-        return o->e.v34.dx.state == DX_RN_S ? CEV_FAR : o->v34_stop.why == DX_WHY_RATE_UP ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
+        return o->e.v34.dx.state == DX_RN_S ? CEV_FAR : o->v34_stop.why == DX_WHY_RATE_UP || o->v34_stop.why == DX_WHY_TX_SLIP ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
     if (o->phase == ORIG_V90)       /* its Rd, ours asked for, ours for the line: down, or up again */
         return o->e.v90.reneg_ours == 0 ? CEV_FAR : o->e.v90.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);   /* 3: up */
     if (o->phase == ORIG_V32) return CEV_FAR;      /* only the answerer begins one (8.2) */
