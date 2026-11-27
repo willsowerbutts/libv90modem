@@ -47,6 +47,11 @@ off-hook); the replay finds the answer tone in what was sent (the first
 sound after 200 ms of silence) and starts the modem so that its own answer
 tone begins at that moment.
 
+A host that is linear both ways (`v90m_process_linear`, as audiosocket-modem
+is behind Asterisk's AudioSocket, which does the G.711) is replayed with
+`-L`: a linear receive recording, whose sent codewords are what Asterisk
+put on the line.
+
 A recording that starts at the answer tone, with no silence before it (the
 replay's search needs 200 ms of it), is played with `-s SAMPLE`: the modem
 starts at that sample (0-based, in samples of the heard stream) and the

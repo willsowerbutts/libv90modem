@@ -338,7 +338,7 @@ recorded call into the answering modem and reports what it made of it,
 phase by phase:
 
 ```
-v90m-replay [-a] [-V] [-R HOW] [-9] [-Q] [-x] [-k] [-B] [-H] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING
+v90m-replay [-a] [-V] [-R HOW] [-9] [-Q] [-x] [-k] [-B] [-H] [-L] [-M] [-F] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-s SAMPLE] [-b FILE] RECORDING
 ```
 
 | | |
@@ -352,6 +352,7 @@ v90m-replay [-a] [-V] [-R HOW] [-9] [-Q] [-x] [-k] [-B] [-H] [-M] [-F] [-u BPS] 
 | `-k` | K56flex offered (`V90M_MOD_K56`): V.8bis first; the recording is lined up with our answer tone after it |
 | `-B` | Bell 103 and Bell 212A offered too (`V90M_MOD_BELL103`, `V90M_MOD_BELL212A`), as a host may offer them (nsdiald's sidecar: `bell103`, `bell212`); without them a caller without V.8 hears no 2225 Hz from us 4 s into the V.22 wait |
 | `-H` | HST offered (`V90M_MOD_HST`) and the V.42 endpoint linked for it (MNP on, `v90m_ec_link_hst` before the first sample, the rates and the line's stops passed on as `docs/error-control.md` says): a caller without CM or AA meets the HST wait, and the report ends with `HST:` lines (the wait and what the detector heard, our forward training's segments and codes, the back receivers' locks, the rates and MNP's agreed rates, the reversals, the end). A caller with CM or AA gets exactly the report it gets without `-H` |
+| `-L` | the host was linear both ways (`v90m_process_linear`), the line G.711 beyond it, as audiosocket-modem is behind Asterisk's AudioSocket: a linear receive recording only (`V90DLIN1`), whose sent codewords are what reached the line; with `-s 0` for a recording that begins as the call is answered |
 | `-M` | in data mode transmit mark only (binary 1) in place of what the V.42 endpoint sends: "differs in 0" then proves the recording modem sent nothing but mark |
 | `-F` | print the caller's V.42 frames, found in the bits the V.42 endpoint receives: a line each with the time, length, address, control, type (`SABME`, `UA`, `I N(S) N(R)`, `RR`, `XID`, ...) and whether its FCS (16 or 32 bits) held; their count at the end |
 | `-u`, `-d BPS` | upstream / downstream rate ceilings |

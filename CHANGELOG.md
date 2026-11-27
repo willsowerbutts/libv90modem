@@ -56,6 +56,9 @@ Added (answering role):
 
 Added (tools):
 - `v90m-replay -V` (V.90 not offered); recordings up to 3 hours.
+- `v90m-replay -L`: a host linear both ways (`v90m_process_linear`, as
+  audiosocket-modem behind Asterisk's AudioSocket), its sent codewords what
+  reached the line.
 
 ## 0.7.4 (2026-11-27)
 
