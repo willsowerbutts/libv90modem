@@ -33,9 +33,15 @@ static void p_put(void *u, int bit)
 }
 
 static answer_t A; static orig_t O; static line34_t L; static prbs_t PA, PO;
-static int a_mute, io_unknown, owe, periodic, o_rec = DX_ECHO_SEARCH;
+static int a_mute, a_fill, io_unknown, owe, periodic, o_rec = DX_ECHO_SEARCH;
 
-static int16_t a_tick(void *u, int16_t rx) { int16_t y = answer_tick((answer_t *)u, rx); return a_mute ? 0 : y; }
+static int16_t a_tick(void *u, int16_t rx)
+{
+    int16_t y;
+    if (a_fill > 0) { a_fill--; rx = 0; }       /* a slot the host filled */
+    y = answer_tick((answer_t *)u, rx);
+    return a_mute ? 0 : y;
+}
 static int16_t o_tick(void *u, int16_t rx) { return orig_tick((orig_t *)u, rx); }
 
 #define MODES (V8_MOD_V34 | V8_MOD_V32 | V8_MOD_V22 | V8_MOD_V21)
@@ -87,7 +93,7 @@ static int up(const line34_cfg *lc)
     oc.echo_recovery = o_rec;
     orig_init(&O, &oc);
     line34_init(&L, lc);
-    a_mute = owe = periodic = 0;
+    a_mute = a_fill = owe = periodic = 0;
     ok = to_data(30000);
     CHECK_EQ_I(ok, 1);
     if (ok) run(8000L * 5);
@@ -336,6 +342,29 @@ int main(void)
         data_ok();
     }
     io_unknown = 0;
+    /* the path to us one packet longer (an ATA late with one, then steady), its
+     * slot filled with silence by the host, while a search begun on noise just
+     * before runs: the step starts it again, and the gap says where to look
+     * (a Courier behind an HT802V2, whose far echo the search alone cannot
+     * find in time: renegotiated down to 16800 bit/s, retrained 30 s later) */
+    for (f = 0; f < 2; f++) {
+        static const double weak[2] = { 0.03, 0.06 };
+        line_cfg(&lc, weak[f]);
+        if (!up(&lc)) continue;
+        rx0 = A.rx_bitrate; tx0 = A.bitrate; stopped = 0;
+        L.c.noise = 60;
+        for (t = 0; t < 8000 && !A.v34.dx.find.on; t++) run(1);
+        CHECK_EQ_I(A.v34.dx.find.on, 1);
+        run(2000);
+        L.c.noise = lc.noise;
+        L.c.d_ca += 160; a_fill = 160;
+        for (t = 0; t < 8000L * 12; t++) { run(1); if (!moving()) stopped++; }
+        printf("  one packet later to us, filled, a search running, far echo %.2f: %d retrains, %d renegotiations, moved %d times, %d / %d bit/s (was %d / %d), stopped %.1f s\n",
+               weak[f], A.retrains, A.v34.dx.n_reneg, A.v34.dx.finds, A.rx_bitrate, A.bitrate, rx0, tx0, stopped / 8000.0);
+        CHECK_EQ_I(A.retrains, 0); CHECK(A.v34.dx.finds >= 1);
+        CHECK_EQ_I(A.rx_bitrate, rx0); CHECK_EQ_I(A.bitrate, tx0);
+        data_ok();
+    }
     /* farther than it searches: a retrain */
     line_cfg(&lc, 0.06);
     if (up(&lc)) {

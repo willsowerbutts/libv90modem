@@ -255,6 +255,8 @@ typedef struct {
     int         find_rn;            /* the one under way is its own; find_resent: S sent again */
     int         find_resent;
     uint32_t    find_t0;            /* when it began */
+    int         gap_run, gap_len;   /* received samples at 0 in a row; the last such run, a slot the host filled */
+    uint32_t    gap_t;              /* when that run ended */
     int         find_noise;         /* in a renegotiation, it found the echo where it was */
     int         b1_bad;             /* B1 of this start of data was wrong */
     int         finds;              /* times the cancellers were moved */

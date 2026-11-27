@@ -100,9 +100,11 @@ void ecfind_peak(const ecfind_t *f, int lo, int hi, ecfind_peak_t *p)
 #define MIN_STAY  2048
 #define STAY_Z10(n) ((n) < 4096 ? 90 : (n) < 8192 ? 60 : 25)
 
-int ecfind_verdict(const ecfind_t *f, int *d)
+#define HINT_Z10  30
+#define HINT_OVER 20            /* over where it was */
+int ecfind_verdict(const ecfind_t *f, int hint, int *d)
 {
-    ecfind_peak_t m, l, s, r;
+    ecfind_peak_t m, l, s, r, h;
     ecfind_peak(f, -ECF_SPAN, -ECF_MOVE - 1, &m);
     ecfind_peak(f, ECF_MOVE + 1, ECF_SPAN, &l);
     ecfind_peak(f, -ECF_MOVE, ECF_MOVE, &s);
@@ -116,6 +118,13 @@ int ecfind_verdict(const ecfind_t *f, int *d)
     printf("          V.34 echo search, %d samples: %+d (z %.1f, gain %.2f), where it was: z %.1f, gain %.2f\n",
            (int)f->n, m.at, m.z10 / 10.0, m.gain16 / 16.0, s.z10 / 10.0, s.gain16 / 16.0);
 #endif
+    if (hint > ECF_MOVE && hint <= ECF_SPAN - ECF_MOVE && f->n >= MIN_N) {
+        ecfind_peak(f, hint - ECF_MOVE, hint + ECF_MOVE, &h);
+#ifdef P34D_TRACE
+        printf("          V.34 echo search: %+d, as the gap in what we received says, z %.1f, gain %.2f\n", h.at, h.z10 / 10.0, h.gain16 / 16.0);
+#endif
+        if (h.z10 >= HINT_Z10 && h.z10 >= s.z10 + HINT_OVER && h.gain16 >= 8 && h.gain16 <= 26) { *d = h.at; return ECF_MOVED; }
+    }
     if (r.z10 < s.z10) r.z10 = s.z10;
     if (f->n >= MIN_N && m.z10 >= MOVED_Z10(f->n) && m.z10 >= r.z10 + OVER_Z10(f->n) && m.z10 * 3 >= r.z10 * 4
         && m.gain16 >= 8 && m.gain16 <= 26) return ECF_MOVED;

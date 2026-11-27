@@ -39,6 +39,13 @@ Added (both roles):
   knowing it (a U.S. Robotics Sportster behind an ATA whose jitter buffer
   grew 10 ms: its frames went unacknowledged until V.42 gave up). A
   renegotiation of ours follows (`V90M_STOP_TX_SLIP`).
+- `V90M_ECHO_SEARCH`: a host that fills a packet that did not come with
+  samples at 0 (5 ms or more) says where the echo may have gone: one such
+  slot later, as when the path to us grows by a packet. The search weighs
+  that place against where the echo was, and a search begun before the
+  slot starts again when the SNR then falls in a step (a Courier behind
+  an ATA, its far echo too faint to find anywhere in time: renegotiated
+  down to 16800 bit/s, then a retrain 30 s later).
 - `v90m_ec_status.peer_busy` (appended): the far end cannot take our data
   now (LAPM's RNR, MNP's credit 0), so its T401 expiries are flow control.
 - `v90m_renegotiate(m)`: a rate renegotiation, V.34 either role and the
@@ -48,7 +55,7 @@ Added (both roles):
   the receiver's errors.
 
 Changed:
-- `V90M_MEM_SIZE` is 120 KiB (was 108), `v90m_mem_size()` 116808 on x86-64
+- `V90M_MEM_SIZE` is 120 KiB (was 108), `v90m_mem_size()` 116816 on x86-64
   (the search's history and sums).
 
 Added (answering role):

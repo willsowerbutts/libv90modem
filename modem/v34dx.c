@@ -61,6 +61,8 @@ int16_t v34dx_trace_tx(int16_t y);
 #define FIND_TRIES     2        /* renegotiations */
 #define FIND_RESEND    2        /* times S is sent again in one */
 #define STEP_MOVED     2        /* samples: an echo that moved less has not moved */
+#define GAP_MIN        40       /* received samples at 0 in a row: a slot the host filled (a packet's are 10 ms or more) */
+#define GAP_FOR        MS(4000) /* what the search takes from it, so long after */
 
 enum { RX_OFF, RX_WAIT_S, RX_KNOWN, RX_SEQ, RX_HOLD, RX_SRES, RX_DATA };
 
@@ -553,6 +555,7 @@ static void lower_rate(v34dx_t *p, int32_t now)
     start_reneg_tx(p);
 }
 
+static void find_start(v34dx_t *p);
 /* the receiver's error has been above what the rate needs for a second */
 static void rate_down(v34dx_t *p)
 {
@@ -569,7 +572,13 @@ static void rate_down(v34dx_t *p)
      * later. Whether it fell fast tells this apart, not how far: where the
      * SNR lands after our echo moves depends on the echo, not on the rate. */
     p->find_step = was - now >= Q_STEP_DB10;
-    if (p->find.on) { p->find_wait = 1; return; }
+    if (p->find.on) {
+        /* a search begun on a lesser dip before a slot was filled has the
+         * echo where it was in its history, and would find it stayed there */
+        if (p->find_step && !p->find_moved && p->gap_len && clk_diff(p->gap_t, p->find_t0) > 0) { find_stop(p); find_start(p); }
+        p->find_wait = 1;
+        return;
+    }
     if (p->cfg.echo_recovery && p->find_step) {
         if (may_retrain(p)) { snr_retrain(p, DX_WHY_SNR_STEP); return; }
     }
@@ -871,7 +880,7 @@ static void find_tick(v34dx_t *p)
     if (p->find_moved && !p->in_reneg && p->ph_n == -PH_OFF && p->up.q_bad == 0) {
         if (++p->find_good >= FIND_GOOD) { find_stop(p); sane_start(p); return; }       /* the data is good again */
     } else p->find_good = 0;
-    if (this_one) v = ecfind_verdict(&p->find, &d);
+    if (this_one) v = ecfind_verdict(&p->find, p->gap_len && clk_diff(p->now, p->gap_t) < GAP_FOR ? p->gap_len : 0, &d);
     if (v == ECF_MOVED && !late && find_move(p, d) == 0) return;
     if (late || (v != ECF_STAYED && n >= FIND_MAX)) { find_fail(p, now); return; }
     if (v != ECF_STAYED || p->ph_n != -PH_OFF) return;
@@ -1179,6 +1188,12 @@ int16_t v34dx_tick(v34dx_t *p, int16_t rxs)
     if (p->cfg.echo_recovery == DX_ECHO_SEARCH && p->state >= DX_P4_TRN) {
         int32_t e = p->find_far ? x1 - x : rxs - x1;
         ecfind_put(&p->find, e, x + e);
+        /* no line gives samples at exactly 0 for long: a slot filled */
+        if (rxs == 0) p->gap_run++;
+        else {
+            if (p->gap_run >= GAP_MIN) { p->gap_len = p->gap_run; p->gap_t = p->now; }
+            p->gap_run = 0;
+        }
     }
     ecdly_next(&p->ecd);
     p->pw_in += ((int32_t)rxs * rxs - p->pw_in) >> 8;

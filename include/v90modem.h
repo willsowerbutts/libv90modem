@@ -290,7 +290,10 @@ typedef enum {
                                    over 0.2 to 2 s, move its canceller there and put the receiver
                                    back as it was, all without a word to the far end: some 1 s of
                                    bad data. A packet lost on its way to us moves the echo too,
-                                   and is made up for. With the echo where it was (noise), a
+                                   and is made up for. A host that fills a packet that did not
+                                   come with samples at 0 says where to look: one such slot
+                                   later, as when the path to us grew by a packet. With the
+                                   echo where it was (noise), a
                                    renegotiation, at a lower rate if need be. Where that does not
                                    do, as V90M_ECHO_RETRAIN. While it searches, some 22 M ARMv5
                                    instructions a second more */

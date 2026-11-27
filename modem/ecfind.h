@@ -40,9 +40,12 @@ void ecfind_peak(const ecfind_t *f, int lo, int hi, ecfind_peak_t *p);
 /* The estimate's power over the samples correlated. */
 int64_t ecfind_power(const ecfind_t *f);
 
-/* What the search says so far. Moved: *d samples later. */
+/* What the search says so far. Moved: *d samples later. hint, when not 0:
+ * where it is likely to be if it moved (a slot of that length filled in what
+ * we received: a jitter buffer that grew by it, or a packet lost); weighed
+ * against where it was alone, it needs to stand out less than anywhere. */
 enum { ECF_OPEN, ECF_MOVED, ECF_STAYED };
 #define ECF_MOVE 2              /* an echo that moved no more than this has not moved */
-int  ecfind_verdict(const ecfind_t *f, int *d);
+int  ecfind_verdict(const ecfind_t *f, int hint, int *d);
 
 #endif

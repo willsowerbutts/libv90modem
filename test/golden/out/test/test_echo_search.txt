@@ -38,4 +38,6 @@
   then noise for 4 s: 16800 bit/s, raised again 58.8 s later
   near echo +30 samples: near canceller 0 -> 30, far 2362 -> 2362; 0 retrains
   no echo at the far end, noise: 0 retrains, 2 renegotiations, 28800 bit/s (was 28800)
-echo_search: 545 checks, 0 failures
+  one packet later to us, filled, a search running, far echo 0.03: 0 retrains, 0 renegotiations, moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s
+  one packet later to us, filled, a search running, far echo 0.06: 0 retrains, 0 renegotiations, moved 1 times, 28800 / 28800 bit/s (was 28800 / 28800), stopped 0.0 s
+echo_search: 567 checks, 0 failures

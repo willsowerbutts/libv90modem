@@ -23,7 +23,7 @@ static int search(rng_t *r, int at, double g, int *d, int *n)
         if (k >= at && k - at < N) y += g * E[k - at];
         if (k == 2000) ecfind_start(&f);
         ecfind_put(&f, E[k], (int32_t)floor(y + 0.5));
-        if (f.on && f.n > 0 && f.n % 1024 == 0 && f.pos + 1 == f.upto) v = ecfind_verdict(&f, d);
+        if (f.on && f.n > 0 && f.n % 1024 == 0 && f.pos + 1 == f.upto) v = ecfind_verdict(&f, 0, d);
     }
     *n = f.n;
     return v;
@@ -75,7 +75,7 @@ int main(void)
         double y = 1000 * rng_gauss(&r) + (k >= 200 ? E[k - 200] + E[k - 60] : 0);
         if (k == 2000) ecfind_start(&f);
         ecfind_put(&f, E[k], (int32_t)floor(y + 0.5));
-        if (f.on && f.n > 0 && f.n % 1024 == 0 && f.pos + 1 == f.upto) v = ecfind_verdict(&f, &d);
+        if (f.on && f.n > 0 && f.n % 1024 == 0 && f.pos + 1 == f.upto) v = ecfind_verdict(&f, 0, &d);
     }
     CHECK_EQ_I(v, ECF_OPEN);
     T_REPORT("ecfind");
