@@ -1,0 +1,290 @@
+recording: 16-bit linear receive, 984000 samples
+the modem starts at sample 0 of the recording (0.000 s); times are the recording's
+  0.000 s  modem phase V8 (V.34 engine state 0 error 0)
+  0.000 s    V.8 state 0
+  0.000 s    V.42 state -1, retrains 0, p34 state 0
+  0.000 s    modem connected 0 moving 0 retraining 0
+  0.200 s    V.8 state 1
+  2.288 s    V.8 state 2
+  CM heard: call function 6, modes 0x101a (3 octets), pcm 0x01, protocol absent 0x00, access 0x00
+  JM sent : call function 6, modes 0x101a (3 octets), pcm absent 0x00, protocol absent 0x00, access absent 0x00
+  3.161 s    V.8 state 3
+  3.236 s  modem phase V34 (V.34 engine state 0 error 0)
+  3.236 s    V.34 state 0 (error 0), rates tx 0 rx 0
+  5.743 s    V.34 state 2 (error 0), rates tx 0 rx 0
+  7.552 s    V.34 state 3 (error 0), rates tx 0 rx 0
+  7.817 s    V.34 state 4 (error 0), rates tx 0 rx 0
+  8.897 s    V.34 state 5 (error 0), rates tx 0 rx 0
+  9.342 s    V.34 state 6 (error 0), rates tx 0 rx 0
+ 10.810 s    caller's MP: type 1, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+ 10.820 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 B1 good: 0 errors in 1248 bits, mse 12
+ 11.102 s    V.42 state 0, retrains 0, p34 state 0
+ 11.102 s    modem connected 1 moving 1 retraining 0
+ 11.102 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+ 11.475 s    V.42 state 1, retrains 0, p34 state 0
+ 11.982 s    V.42 state 2, retrains 0, p34 state 0
+          V.34 echo search, 1024 samples: +260 (z 3.0, gain 1.88), where it was: z 0.5, gain 0.31
+          V.34 echo search, 2048 samples: -23 (z 2.6, gain 1.19), where it was: z 1.5, gain 0.69
+          V.34 echo search, 3072 samples: -23 (z 2.9, gain 1.06), where it was: z 2.4, gain 0.94
+          V.34 echo search, 4096 samples: -54 (z 2.9, gain 0.94), where it was: z 3.4, gain 1.06
+          V.34 echo search, 5120 samples: -54 (z 2.9, gain 0.81), where it was: z 3.2, gain 0.88
+          V.34 echo search, 6144 samples: -217 (z 2.6, gain 0.69), where it was: z 3.7, gain 0.94
+          V.34 echo search, 7168 samples: -217 (z 3.2, gain 0.75), where it was: z 3.3, gain 0.81
+          V.34 rate_down: SNR now 302, lately 371, at training 386, rate's limit 335 (0.1 dB)
+          V.34 echo search, 8192 samples: -217 (z 2.9, gain 0.69), where it was: z 3.9, gain 0.88
+ 13.081 s    modem connected 1 moving 0 retraining 0
+ 13.081 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+ 13.227 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+ 13.437 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+ 13.502 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 B1 good: 0 errors in 1248 bits, mse 10
+ 13.739 s    modem connected 1 moving 1 retraining 0
+ 13.739 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+ 14.794 s    V.42 state 5, retrains 0, p34 state 0
+          V.34 echo search, 1024 samples: +180 (z 3.4, gain 2.19), where it was: z 1.5, gain 1.00
+          V.34 echo search, 2048 samples: -51 (z 2.8, gain 1.25), where it was: z 1.4, gain 0.62
+          V.34 echo search, 3072 samples: +196 (z 2.7, gain 1.00), where it was: z 2.4, gain 0.88
+          V.34 echo search, 4096 samples: +213 (z 3.4, gain 1.12), where it was: z 3.4, gain 1.12
+          V.34 echo search, 5120 samples: +213 (z 2.8, gain 0.81), where it was: z 3.6, gain 1.06
+          V.34 echo search, 6144 samples: -320 (z 2.8, gain 0.75), where it was: z 4.0, gain 1.06
+          V.34 echo search, 7168 samples: -320 (z 2.7, gain 0.62), where it was: z 4.6, gain 1.12
+          V.34 rate_down: SNR now 299, lately 377, at training 386, rate's limit 335 (0.1 dB)
+          V.34 echo search, 8192 samples: -320 (z 2.6, gain 0.62), where it was: z 4.4, gain 1.00
+ 24.289 s    modem connected 1 moving 0 retraining 0
+ 24.289 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+ 24.435 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+ 24.646 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+ 24.710 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 B1 good: 0 errors in 1248 bits, mse 12
+ 24.949 s    modem connected 1 moving 1 retraining 0
+ 24.949 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 1024 samples: -240 (z 2.8, gain 1.81), where it was: z 2.5, gain 1.69
+          V.34 echo search, 2048 samples: -240 (z 3.1, gain 1.44), where it was: z 2.8, gain 1.31
+          V.34 echo search, 3072 samples: -240 (z 3.0, gain 1.19), where it was: z 4.0, gain 1.50
+          V.34 echo search, 1024 samples: +286 (z 2.8, gain 1.75), where it was: z 2.8, gain 1.75
+          V.34 echo search, 2048 samples: +288 (z 2.8, gain 1.31), where it was: z 2.8, gain 1.25
+          V.34 echo search, 3072 samples: -250 (z 2.6, gain 1.00), where it was: z 3.3, gain 1.25
+          V.34 echo search, 4096 samples: -315 (z 2.9, gain 0.94), where it was: z 4.0, gain 1.25
+          V.34 echo search, 5120 samples: -315 (z 2.5, gain 0.75), where it was: z 3.8, gain 1.12
+          V.34 echo search, 6144 samples: -223 (z 2.8, gain 0.75), where it was: z 4.3, gain 1.12
+          V.34 echo search, 7168 samples: +241 (z 2.8, gain 0.69), where it was: z 4.3, gain 1.06
+          V.34 rate_down: SNR now 309, lately 376, at training 386, rate's limit 335 (0.1 dB)
+          V.34 echo search, 8192 samples: +65 (z 2.5, gain 0.56), where it was: z 5.1, gain 1.19
+ 71.649 s    modem connected 1 moving 0 retraining 0
+ 71.649 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+ 71.793 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+ 72.004 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+ 72.069 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 B1 good: 0 errors in 1248 bits, mse 14
+ 72.306 s    modem connected 1 moving 1 retraining 0
+ 72.306 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 1024 samples: +146 (z 3.7, gain 2.31), where it was: z 3.4, gain 2.12
+          V.34 echo search, 2048 samples: +11 (z 3.2, gain 1.44), where it was: z 3.8, gain 1.75
+          V.34 echo search, 3072 samples: +11 (z 2.8, gain 1.00), where it was: z 3.4, gain 1.25
+          V.34 echo search, 4096 samples: -279 (z 2.8, gain 0.88), where it was: z 3.8, gain 1.12
+          V.34 echo search, 5120 samples: +56 (z 3.0, gain 0.81), where it was: z 3.6, gain 1.00
+          V.34 echo search, 6144 samples: +56 (z 3.0, gain 0.81), where it was: z 4.6, gain 1.19
+          V.34 echo search, 7168 samples: +146 (z 2.7, gain 0.62), where it was: z 4.0, gain 0.94
+          V.34 rate_down: SNR now 295, lately 377, at training 386, rate's limit 335 (0.1 dB)
+          V.34 echo search, 8192 samples: +146 (z 2.8, gain 0.62), where it was: z 4.6, gain 1.00
+ 73.889 s    modem connected 1 moving 0 retraining 0
+ 73.889 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+ 74.034 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+ 74.246 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+ 74.310 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 B1 good: 0 errors in 1248 bits, mse 14
+ 74.548 s    modem connected 1 moving 1 retraining 0
+ 74.548 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 1024 samples: -92 (z 2.7, gain 1.75), where it was: z 0.5, gain 0.38
+          V.34 echo search, 1024 samples: -215 (z 3.4, gain 2.19), where it was: z 2.3, gain 1.50
+          V.34 echo search, 2048 samples: -215 (z 3.3, gain 1.50), where it was: z 2.1, gain 1.00
+          V.34 echo search, 3072 samples: -215 (z 3.2, gain 1.19), where it was: z 2.8, gain 1.06
+          V.34 echo search, 4096 samples: -271 (z 2.5, gain 0.88), where it was: z 2.6, gain 0.88
+          V.34 echo search, 1024 samples: +80 (z 2.6, gain 1.75), where it was: z 1.6, gain 1.06
+          V.34 echo search, 2048 samples: +80 (z 2.8, gain 1.31), where it was: z 1.0, gain 0.50
+          V.34 echo search, 3072 samples: -68 (z 3.5, gain 1.31), where it was: z 0.7, gain 0.25
+          V.34 echo search, 1024 samples: +311 (z 3.1, gain 2.06), where it was: z 0.0, gain 0.00
+          V.34 echo search, 2048 samples: +268 (z 3.0, gain 1.44), where it was: z 1.0, gain 0.44
+          V.34 echo search, 3072 samples: -8 (z 3.0, gain 1.12), where it was: z 1.3, gain 0.50
+          V.34 echo search, 4096 samples: +306 (z 2.8, gain 0.88), where it was: z 2.0, gain 0.69
+          V.34 echo search, 5120 samples: +311 (z 3.1, gain 0.88), where it was: z 3.0, gain 0.88
+          V.34 echo search, 1024 samples: +157 (z 3.3, gain 2.12), where it was: z 1.2, gain 0.81
+          V.34 echo search, 2048 samples: +157 (z 3.1, gain 1.44), where it was: z 1.2, gain 0.56
+          V.34 echo search, 3072 samples: +237 (z 3.4, gain 1.25), where it was: z 1.9, gain 0.69
+          V.34 echo search, 4096 samples: +237 (z 3.1, gain 1.06), where it was: z 2.7, gain 0.88
+          V.34 echo search, 1024 samples: +285 (z 2.8, gain 2.00), where it was: z 1.6, gain 1.12
+          V.34 echo search, 2048 samples: +285 (z 2.8, gain 1.31), where it was: z 2.0, gain 0.94
+          V.34 echo search, 3072 samples: +285 (z 3.0, gain 1.12), where it was: z 3.4, gain 1.25
+          V.34 echo search, 4096 samples: -116 (z 3.8, gain 1.25), where it was: z 3.3, gain 1.06
+          V.34 echo search: +158, as the gap in what we received says, z 1.9, gain 0.62
+          V.34 echo search, 5120 samples: +285 (z 3.1, gain 0.88), where it was: z 2.7, gain 0.75
+          V.34 echo search: +158, as the gap in what we received says, z 1.5, gain 0.44
+          V.34 echo search, 6144 samples: -116 (z 2.7, gain 0.69), where it was: z 3.1, gain 0.81
+          V.34 echo search: +158, as the gap in what we received says, z 2.0, gain 0.50
+          V.34 echo search, 7168 samples: -270 (z 3.0, gain 0.69), where it was: z 3.3, gain 0.75
+          V.34 echo search: +158, as the gap in what we received says, z 1.0, gain 0.25
+          V.34 rate_down: SNR now 304, lately 377, at training 386, rate's limit 335 (0.1 dB)
+          V.34 echo search, 1024 samples: +244 (z 2.7, gain 1.69), where it was: z 0.3, gain 0.19
+          V.34 echo search: +160, as the gap in what we received says, z 2.3, gain 1.44
+          V.34 echo search, 2048 samples: +314 (z 2.8, gain 1.25), where it was: z 0.4, gain 0.19
+          V.34 echo search: +160, as the gap in what we received says, z 2.7, gain 1.19
+          V.34 far end renegotiates: SNR now 299, at training 386, rate's limit 335 (0.1 dB)
+120.897 s    modem connected 1 moving 0 retraining 0
+120.897 s    V.34 state 9 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 3072 samples: +160 (z 3.3, gain 1.12), where it was: z 0.0, gain 0.00
+          V.34 echo search: +160, as the gap in what we received says, z 3.3, gain 1.12
+120.939 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+120.988 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+121.085 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+121.113 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 1024 samples: -92 (z 3.5, gain 2.12), where it was: z 0.8, gain 0.50
+          V.34 echo search: +162, as the gap in what we received says, z 0.9, gain 0.56
+          V.34 B1 good: 0 errors in 1248 bits, mse 10
+121.303 s    modem connected 1 moving 1 retraining 0
+121.303 s    V.34 state 8 (error 0), rates tx 31200 rx 31200
+          V.34 far end renegotiates: SNR now 381, at training 386, rate's limit 335 (0.1 dB)
+121.591 s    modem connected 1 moving 0 retraining 0
+121.591 s    V.34 state 9 (error 0), rates tx 31200 rx 31200
+121.632 s    V.34 state 5 (error 0), rates tx 31200 rx 31200
+121.681 s    caller's MP: type 0, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 4/7, rx carrier 4/7, tx pre-emphasis 0
+          V.34 echo search, 1024 samples: +318 (z 4.2, gain 2.62), where it was: z 1.2, gain 0.81
+          V.34 echo search: +159, as the gap in what we received says, z 0.9, gain 0.62
+121.779 s    V.34 state 6 (error 0), rates tx 31200 rx 31200
+121.807 s    V.34 state 7 (error 0), rates tx 31200 rx 31200
+          V.34 echo search, 2048 samples: +315 (z 3.8, gain 1.75), where it was: z 1.5, gain 0.69
+          V.34 echo search: +158, as the gap in what we received says, z 1.4, gain 0.69
+          V.34 echo search, 3072 samples: +315 (z 3.1, gain 1.12), where it was: z 1.5, gain 0.56
+          V.34 echo search: +158, as the gap in what we received says, z 2.1, gain 0.81
+          V.34 echo search, 1024 samples: -145 (z 3.2, gain 2.06), where it was: z 1.5, gain 0.94
+          V.34 echo search: +158, as the gap in what we received says, z 0.8, gain 0.50
+          V.34 echo search, 2048 samples: -170 (z 2.7, gain 1.12), where it was: z 1.1, gain 0.44
+          V.34 echo search: +158, as the gap in what we received says, z 1.7, gain 0.69
+          V.34 echo search, 3072 samples: -291 (z 3.4, gain 1.31), where it was: z 1.0, gain 0.38
+          V.34 echo search: +162, as the gap in what we received says, z 1.4, gain 0.56
+          V.34 echo search, 4096 samples: -170 (z 3.4, gain 1.12), where it was: z 1.5, gain 0.50
+          V.34 echo search: +162, as the gap in what we received says, z 1.8, gain 0.62
+          V.34 echo search, 5120 samples: -170 (z 3.3, gain 1.00), where it was: z 1.9, gain 0.56
+          V.34 echo search: +162, as the gap in what we received says, z 1.4, gain 0.44
+          V.34 echo search, 6144 samples: -170 (z 3.0, gain 0.81), where it was: z 2.2, gain 0.62
+          V.34 echo search: +162, as the gap in what we received says, z 1.6, gain 0.44
+          V.34 echo search, 7168 samples: -170 (z 3.3, gain 0.81), where it was: z 2.4, gain 0.56
+          V.34 echo search: +162, as the gap in what we received says, z 1.4, gain 0.31
+modulation 5, 31200 bit/s down, 31200 up, SNR 30.0 dB, round trip 1550, echo delay -1, 0 retrains, 5 renegotiations; 3387072 bits received
+  second 0: 7930 samples differ
+  second 1: 7917 samples differ
+  second 2: 7941 samples differ
+  second 14: 3966 samples differ
+  second 15: 7944 samples differ
+  second 16: 7937 samples differ
+  second 17: 7940 samples differ
+  second 18: 7938 samples differ
+  second 19: 7927 samples differ
+  second 20: 7932 samples differ
+  second 21: 7940 samples differ
+  second 22: 7948 samples differ
+  second 23: 7940 samples differ
+  second 24: 4290 samples differ
+  second 25: 7935 samples differ
+  second 26: 7947 samples differ
+  second 27: 7940 samples differ
+  second 28: 7926 samples differ
+  second 29: 7948 samples differ
+  second 30: 7939 samples differ
+  second 31: 7946 samples differ
+  second 32: 7938 samples differ
+  second 33: 7932 samples differ
+  second 34: 7943 samples differ
+  second 35: 7941 samples differ
+  second 36: 7934 samples differ
+  second 37: 7927 samples differ
+  second 38: 7947 samples differ
+  second 39: 7941 samples differ
+  second 40: 7933 samples differ
+  second 41: 7939 samples differ
+  second 42: 7935 samples differ
+  second 43: 7916 samples differ
+  second 44: 7931 samples differ
+  second 45: 7942 samples differ
+  second 46: 7937 samples differ
+  second 47: 7933 samples differ
+  second 48: 7936 samples differ
+  second 49: 7943 samples differ
+  second 50: 7935 samples differ
+  second 51: 7930 samples differ
+  second 52: 7932 samples differ
+  second 53: 7929 samples differ
+  second 54: 7953 samples differ
+  second 55: 7939 samples differ
+  second 56: 7942 samples differ
+  second 57: 7938 samples differ
+  second 58: 7930 samples differ
+  second 59: 7930 samples differ
+  second 60: 7937 samples differ
+  second 61: 7945 samples differ
+  second 62: 7935 samples differ
+  second 63: 7941 samples differ
+  second 64: 7929 samples differ
+  second 65: 7927 samples differ
+  second 66: 7947 samples differ
+  second 67: 7933 samples differ
+  second 68: 7933 samples differ
+  second 69: 7930 samples differ
+  second 70: 7929 samples differ
+  second 71: 5187 samples differ
+  second 72: 7042 samples differ
+  second 73: 7115 samples differ
+  second 74: 5131 samples differ
+  second 75: 7945 samples differ
+  second 76: 7936 samples differ
+  second 77: 7941 samples differ
+  second 78: 7940 samples differ
+  second 79: 7939 samples differ
+  second 80: 7939 samples differ
+  second 81: 7943 samples differ
+  second 82: 7931 samples differ
+  second 83: 7933 samples differ
+  second 84: 7940 samples differ
+  second 85: 7947 samples differ
+  second 86: 7928 samples differ
+  second 87: 7933 samples differ
+  second 88: 7933 samples differ
+  second 89: 7943 samples differ
+  second 90: 7937 samples differ
+  second 91: 7934 samples differ
+  second 92: 7942 samples differ
+  second 93: 7943 samples differ
+  second 94: 7948 samples differ
+  second 95: 7935 samples differ
+  second 96: 7938 samples differ
+  second 97: 7919 samples differ
+  second 98: 7929 samples differ
+  second 99: 7935 samples differ
+  second 100: 7931 samples differ
+  second 101: 7940 samples differ
+  second 102: 7915 samples differ
+  second 103: 7946 samples differ
+  second 104: 7929 samples differ
+  second 105: 7941 samples differ
+  second 106: 7946 samples differ
+  second 107: 7939 samples differ
+  second 108: 7936 samples differ
+  second 109: 7931 samples differ
+  second 110: 7923 samples differ
+  second 111: 7941 samples differ
+  second 112: 7936 samples differ
+  second 113: 7941 samples differ
+  second 114: 7934 samples differ
+  second 115: 7940 samples differ
+  second 116: 7943 samples differ
+  second 117: 7931 samples differ
+  second 118: 7922 samples differ
+  second 119: 7946 samples differ
+984000 samples; after the answer our transmit differs from the recording in 850180 (first at 14.501 s)

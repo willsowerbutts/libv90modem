@@ -28,3 +28,26 @@ x2b.raw.xz   -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robo
 # an FXS gateway); the host sent through v90m_process_linear and its own
 # G.711 encoder, so the transmit differs from the replay's in rounding.
 usrc1.raw.xz -r 3000 -d 0 -s 0   modulation 0, 0 bit/s down, 0 up   U.S. Robotics Courier V.Everything, FXS gateway   2026-11-25
+#
+# Two calls answered by audiosocket-modem behind Asterisk's AudioSocket
+# (-L: the host linear both ways; -R search: V90M_ECHO_SEARCH, as there),
+# through a Grandstream HT802V2 (FXS), and on into data mode: what is
+# checked happens there, so these end a little after it. The transmit in
+# data mode is that modem's own data and differs from the replay's.
+# ht802-move: 12.6 s in, the ATA's jitter buffer stepped and our echo came
+# 102 samples later, and what we send slipped as much on its way to the
+# modem, which does not look and decoded nothing right from then on (it
+# renegotiated itself 3.4 s later, past the recording's end). The search
+# follows the echo (V.34 resumed: echo moved 102), and we renegotiate for
+# the slip at 13.177 s (V90M_STOP_TX_SLIP). Without the search the SNR is
+# 27 dB at the end, against 37.7.
+ht802-move.raw.xz -L -V -r 3000 -R search -s 0   modulation 5, 31200 bit/s down, 28800 up   U.S. Robotics 56K FAX EXT (Sportster), HT802V2   2026-11-26
+# courier-delay: a far echo 22 dB down, on a call near its rate's limit; at
+# 120.0 s the path to us one packet (20 ms) longer, as audiosocket-modem's
+# -I 120:in:delay:1 makes it, and its slot filled with silence. A search
+# begun 0.28 s before is begun again, and the gap says where to look: the
+# canceller moves 160 samples at 120.94 s, in the renegotiation the far end
+# began in the call as recorded, and data goes on at 31200 bit/s both ways
+# (SNR 38.1 dB). Before, the old search found the echo where it was, we
+# renegotiated, and its SNR gave 16800 bit/s up.
+courier-delay.raw.xz -L -V -r 3000 -R search -s 0   modulation 5, 31200 bit/s down, 31200 up   U.S. Robotics Courier V.Everything (DSP 2.1.41), HT802V2   2026-11-27

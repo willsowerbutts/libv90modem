@@ -1,0 +1,46 @@
+recording: 16-bit linear receive, 112000 samples
+the modem starts at sample 0 of the recording (0.000 s); times are the recording's
+  0.000 s  modem phase V8 (V.34 engine state 0 error 0)
+  0.000 s    V.8 state 0
+  0.000 s    V.42 state -1, retrains 0, p34 state 0
+  0.000 s    modem connected 0 moving 0 retraining 0
+  0.200 s    V.8 state 1
+  2.324 s    V.8 state 2
+  CM heard: call function 6, modes 0x101a (3 octets), pcm 0x01, protocol absent 0x00, access 0x00
+  JM sent : call function 6, modes 0x101a (3 octets), pcm absent 0x00, protocol absent 0x00, access absent 0x00
+  3.197 s    V.8 state 3
+  3.272 s  modem phase V34 (V.34 engine state 0 error 0)
+  3.272 s    V.34 state 0 (error 0), rates tx 0 rx 0
+  5.631 s    V.34 state 2 (error 0), rates tx 0 rx 0
+  7.208 s    V.34 state 3 (error 0), rates tx 0 rx 0
+  7.438 s    V.34 state 4 (error 0), rates tx 0 rx 0
+  8.432 s    V.34 state 5 (error 0), rates tx 0 rx 0
+  8.877 s    V.34 state 6 (error 0), rates tx 0 rx 0
+ 10.310 s    caller's MP: type 1, max ca 13 ac 13, aux 0, trellis 2, nonlinear 1, shaping 1, rates 1ffe, asym 1, h (0,0) (0,0) (0,0)
+              our cfg: symbol rate 3200, tx carrier 3/5, rx carrier 4/7, tx pre-emphasis 0
+ 10.321 s    V.34 state 7 (error 0), rates tx 31200 rx 28800
+          V.34 B1 good: 0 errors in 1152 bits, mse 10
+ 10.573 s    V.42 state 0, retrains 0, p34 state 0
+ 10.573 s    modem connected 1 moving 1 retraining 0
+ 10.573 s    V.34 state 8 (error 0), rates tx 31200 rx 28800
+ 11.096 s    V.42 state 1, retrains 0, p34 state 0
+ 11.518 s    V.42 state 2, retrains 0, p34 state 0
+ 11.783 s    V.42 state 5, retrains 0, p34 state 0
+          V.34 echo search, 1024 samples: +102 (z 6.8, gain 1.00), where it was: z 1.1, gain 0.12
+          V.34 echo search, 2048 samples: +102 (z 9.1, gain 0.94), where it was: z 0.4, gain 0.00
+          V.34 resumed: phase 0.0 deg (-0.4), 9.1 dB better than the average
+          V.34 resumed: echo moved 102, so the far end's signal skipped 0 symbols, ours 102 samples
+ 13.177 s    modem connected 1 moving 0 retraining 0
+ 13.177 s    V.34 state 5 (error 0), rates tx 31200 rx 28800
+          V.34 echo search, 1024 samples: -110 (z 3.7, gain 0.62), where it was: z 6.8, gain 1.12
+ 13.322 s    V.34 state 6 (error 0), rates tx 31200 rx 28800
+          V.34 echo search, 2048 samples: -110 (z 4.0, gain 0.44), where it was: z 9.3, gain 1.00
+          V.34 echo search, 1024 samples: -217 (z 2.5, gain 0.44), where it was: z 5.8, gain 0.94
+          V.34 echo search, 2048 samples: +165 (z 2.9, gain 0.31), where it was: z 9.1, gain 1.00
+          V.34 echo search, 1024 samples: -149 (z 3.1, gain 0.50), where it was: z 5.7, gain 0.88
+          V.34 echo search, 2048 samples: -170 (z 2.8, gain 0.31), where it was: z 8.4, gain 0.88
+modulation 5, 31200 bit/s down, 28800 up, SNR 37.7 dB, round trip 1274, echo delay -1, 0 retrains, 0 renegotiations; 98640 bits received
+  second 11: 3805 samples differ
+  second 12: 7936 samples differ
+  second 13: 7921 samples differ
+112000 samples; after the answer our transmit differs from the recording in 19662 (first at 11.521 s)
