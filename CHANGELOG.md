@@ -10,6 +10,30 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased (0.9.0)
 
+### Added, either role: the echo cancellers' report (the link supervisor's stage 1)
+
+`v90m_get_echo`, and `v90m_echo echo` appended to `v90m_status` after
+`rx_sym_rate` (issue #23, stage 1, #24): where each echo canceller has put
+the echo of what we send, and its model's loss. An echo a jitter buffer
+moved out of its canceller's window shows as a model that fades and an SNR
+that falls; nothing before said so. Live in V.34 data mode and rate
+renegotiations, either role (the near and far cancellers, and the power
+into them and left after them), and for the answering V.90 / V.92 modem's
+V.34 upstream (its near canceller alone); `valid` 0 and every figure -1
+otherwise (docs/api.md "The echo cancellers"). From Will Sowerbutts's
+voip-fixes (f25d359), the internal report 0.8.0 took (`v34dx_echo`) made
+public. `v90m_get_echo` is versioned by size as `v90m_get_phase2` is (a
+`size` first, and a `reserved0` last so that the struct ends on its
+alignment: nothing appended later can hide in padding, as #40 found for
+`v90m_phase2_t`). `v90m_status` grows from 360 to 408 octets on x86-64
+(356 to 400 on 32-bit ARM); `v90m_mem_size()` is unchanged, and nothing
+the modem sends changes. `test_getters_compat`: V.34 at both ends and V.90's answerer,
+with a hybrid behind the caller (the answerer's near canceller at 330
+samples, its loss 21.6 dB) and without (no model: peak and loss -1); V.92's
+PCM upstream and the V.90 / V.92 caller none; none before data mode; a
+smaller size's prefix, a larger one's rest zeroed.
+Simulation and own answerer only.
+
 ### Added, calling: the PCM downstream moves back in step at a reported slip (line E11)
 
 The 0.8.0 follow-up's diagnosis, repaired: a host's `v90m_line_slip` now

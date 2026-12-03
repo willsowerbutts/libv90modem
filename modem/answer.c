@@ -352,6 +352,18 @@ int answer_v34_echo(const answer_t *a, v34dx_echo_t *e)
     return 0;
 }
 
+int answer_p34_echo(const answer_t *a, v34dx_echo_t *e)
+{
+    const p34d_t *p = &a->p34;
+    if (a->phase != ANS_V90 || p->state >= P34_RETRAIN || (p->state != P34_DATA && !p->in_reneg)) return -1;
+    e->in_db10 = e->res_db10 = -1;
+    e->near_delay = p->ecd.delay;
+    e->near_peak = ec_peak(&p->ec);
+    e->near_loss_db10 = ec_loss_db10(&p->ec);
+    e->far_delay = e->far_peak = e->far_loss_db10 = -1;
+    return 0;
+}
+
 int answer_cleardown(answer_t *a) { return a->s->cleardown ? a->s->cleardown(a) : -1; }
 
 int answer_retrain(answer_t *a) { return a->s->retrain ? a->s->retrain(a) : -1; }

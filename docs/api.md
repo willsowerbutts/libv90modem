@@ -16,7 +16,7 @@ inside `v90m_process_*()` on the calling thread.
 What a callback may do to the modem that calls it: `v90m_retrain`,
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
-`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr` (and anything on another object: every `v90m_ec_*` and `v90m_async_*` function).
+`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo` (and anything on another object: every `v90m_ec_*` and `v90m_async_*` function).
 `v90m_reset` returns `V90M_ESTATE` and changes nothing. `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
 rest of the block is silence (linear 0, mu-law 0xFF, A-law 0xD5), the
@@ -30,7 +30,7 @@ that goes on. `v90m_init` on the modem's own memory is not allowed.
 NULL: every function checks the object it is given (and the struct that
 `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`, `v90m_get_v34_cap`,
 `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`, `v90m_get_data_end`,
-`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2` and `v90m_ec_get_status` fill): with
+`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_echo` and `v90m_ec_get_status` fill): with
 NULL a function returning `int` returns `V90M_EINVAL`, one returning
 `size_t` or `unsigned long` 0, a `void` one does nothing. Except the four
 called for every bit, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
@@ -727,6 +727,36 @@ returns less, and the two read 0 there (past its `sizeof`, zeroed).
 call, 3200 with `V90M_OPT_V34_NO_3429`, a V.90 call's upstream (3429, and
 3200 with the option at both ends), V.92's,
 x2's and K56flex's, and 0.8.0's size getting its prefix alone.
+
+### The echo cancellers (0.9.0)
+
+Appended in 0.9.0 after `rx_sym_rate`: `v90m_echo echo`, which
+`int v90m_get_echo(const v90m_t *m, v90m_echo *e, size_t size)` also fills
+(the link supervisor's stage 1, issue #23). It is versioned by size as
+`v90m_get_phase2` is: pass `sizeof(v90m_echo)` as your program knows it;
+the library fills `min(size, its own sizeof)` octets, zeroes the rest of a
+larger size, sets `e->size` to the octets filled and returns its own
+`sizeof(v90m_echo)`; `V90M_EINVAL` for a NULL `m` or `e` or a `size` under
+`sizeof(size_t)`. It says where each echo canceller has put
+the echo of what we send, and how much of it it takes away. A VoIP jitter
+buffer that grows or shrinks moves that echo; once it leaves its canceller's
+window it is no longer cancelled, the model fades (the loss rises) and the
+SNR falls, and no lower rate mends it.
+
+| member | |
+|---|---|
+| `size_t size` | the octets filled |
+| `int valid` | 1: the figures are live: V.34 (either role), or the answering V.90 / V.92 modem's V.34 upstream, in data mode or a rate renegotiation. 0 otherwise (before data mode, in a retrain, after the end, every other modulation and the V.90 / V.92 caller), and every figure below -1 |
+| `int in_db10, res_db10` | the received power into the cancellers and left after them, 0.1 dB below full scale (32767 squared); -1 for V.90, whose upstream does not measure them |
+| `int near_delay` | samples from our sending to the start of the near canceller's 12 ms window |
+| `int near_peak` | its strongest tap within that window; -1 while the model is empty |
+| `int near_loss_db10` | the echo path's loss as modelled, 0.1 dB; -1 while the model is empty (a line with no echo) |
+| `int far_delay, far_peak, far_loss_db10` | the same for the far canceller, the echo a round trip later (V.34 only, when the round trip is long enough for one); -1 when there is none |
+| `int reserved0` | always 0: the struct ends on its alignment, so that a member appended later is never in padding a smaller build did not read (as `v90m_phase2_t`'s, #40) |
+
+Cheap: fine to read after every sample, and safe from a callback.
+`test/api/test_getters_compat.c` shows it at both ends of V.34 and V.90
+calls, with a hybrid behind the caller and without.
 
 The 0.7 getters (`v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_x2`,

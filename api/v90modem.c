@@ -1264,6 +1264,37 @@ static void sym_rates_of(const v90m_t *m, int *tx, int *rx)
     }
 }
 
+static void echo_of(const v90m_t *m, v90m_echo *e)
+{
+    v34dx_echo_t x;
+    int r = ORIGINATING(m) ? orig_v34_echo(&m->u.o, &x) : answer_v34_echo(&m->u.a, &x);
+    if (r != 0 && !ORIGINATING(m)) r = answer_p34_echo(&m->u.a, &x);
+    memset(e, 0, sizeof *e);
+    e->size = sizeof *e;
+    if (r != 0) {
+        e->in_db10 = e->res_db10 = e->near_delay = e->near_peak = e->near_loss_db10 = -1;
+        e->far_delay = e->far_peak = e->far_loss_db10 = -1;
+        return;
+    }
+    e->valid = 1;
+    e->in_db10 = x.in_db10; e->res_db10 = x.res_db10;
+    e->near_delay = x.near_delay; e->near_peak = x.near_peak; e->near_loss_db10 = x.near_loss_db10;
+    e->far_delay = x.far_delay; e->far_peak = x.far_peak; e->far_loss_db10 = x.far_loss_db10;
+}
+
+int v90m_get_echo(const v90m_t *m, v90m_echo *e, size_t size)
+{
+    v90m_echo t;
+    size_t n;
+    if (!m || !e || size < sizeof t.size) return V90M_EINVAL;
+    echo_of(m, &t);
+    n = size < sizeof t ? size : sizeof t;
+    t.size = n;
+    memcpy(e, &t, n);
+    if (size > n) memset((uint8_t *)e + n, 0, size - n);
+    return (int)sizeof t;
+}
+
 /* API-I1 (owner D-F3): every getter's struct, filled by the getter itself,
  * in one; a smaller size gets its prefix (a program built against an
  * earlier, shorter v90m_status) */
@@ -1285,6 +1316,7 @@ int v90m_get_status(const v90m_t *m, v90m_status *s, size_t size)
     v90m_get_negotiation(m, &t.negotiation);
     t.line = m->line.n;
     sym_rates_of(m, &t.tx_sym_rate, &t.rx_sym_rate);
+    echo_of(m, &t.echo);
     n = size < sizeof t ? size : sizeof t;
     t.size = n;
     memcpy(s, &t, n);

@@ -294,5 +294,8 @@ int     orig_rtd(const orig_t *o);
 /* V.34: our receiver's SNR when our last MP was made (v34dx.snr_db10), 0.1 dB,
  * 0..600; -1 otherwise (v90m_get_mp_snr; 0.8.0) */
 int     orig_mp_snr_db10(const orig_t *o);
+/* V.34 data mode or a rate renegotiation: the echo cancellers (v34dx_echo).
+ * Returns 0, or -1 otherwise */
+int     orig_v34_echo(const orig_t *o, v34dx_echo_t *e);
 
 #endif

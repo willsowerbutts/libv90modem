@@ -889,3 +889,10 @@ int orig_mp_snr_db10(const orig_t *o)
     int v = o->phase == ORIG_V34 ? (int)o->e.v34.dx.snr_db10 : 0;
     return v <= 0 ? -1 : v > 600 ? 600 : v;
 }
+
+int orig_v34_echo(const orig_t *o, v34dx_echo_t *e)
+{
+    if (o->phase != ORIG_V34 || (o->e.v34.state != V34O_DATA && o->e.v34.state != V34O_RENEG)) return -1;
+    v34dx_echo(&o->e.v34.dx, e);
+    return 0;
+}

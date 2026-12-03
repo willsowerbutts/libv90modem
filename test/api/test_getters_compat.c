@@ -19,6 +19,10 @@
  *     with the option at both ends) and PCM downstream, V.92's PCM both ways, x2's and
  *     K56flex's 3200 upstream; 0 before data mode, held after the end; a
  *     program built against 0.8.0's v90m_status gets its prefix alone.
+ *   - 0.9.0's appended echo (v90m_get_echo): V.34's cancellers at both
+ *     ends, the V.90 answerer's near one alone (no powers), none for V.92's
+ *     PCM upstream nor the V.90 / V.92 caller; before data mode none; its
+ *     size versioning (a smaller size's prefix, a larger one zeroed).
  * 0.7.7's examples as released (test/fixtures/examples-0.7.7, from the
  * v0.7.7 tag) compile and link against this header (make check's
  * test-examples builds them). */
@@ -88,6 +92,32 @@ static void sym_of(const v90m_t *m, int *tx, int *rx)
     *tx = s.tx_sym_rate; *rx = s.rx_sym_rate;
 }
 
+/* 0.9.0: v90m_get_echo of one end, printed; want_valid 1: live, 0: none
+ * (every figure -1). near_only: the far canceller's -1, and the powers
+ * (V.90's upstream measures neither). echo 1: a hybrid behind this end's
+ * line, so its near canceller has a model; 0: a clean line, none (peak and
+ * loss -1); -1: noise and no hybrid, whatever it learnt of the noise */
+static void echo_check(const v90m_t *m, const char *who, int want_valid, int near_only, int echo)
+{
+    v90m_echo e;
+    memset(&e, 0xA5, sizeof e);
+    CHECK_EQ_I(v90m_get_echo(m, &e, sizeof e), (int)sizeof e);
+    CHECK_EQ_I(e.size, sizeof e); CHECK_EQ_I(e.reserved0, 0);
+    printf("  echo, %s: valid %d, in %d res %d, near %d+%d loss %d, far %d+%d loss %d\n", who, e.valid,
+           e.in_db10, e.res_db10, e.near_delay, e.near_peak, e.near_loss_db10, e.far_delay, e.far_peak, e.far_loss_db10);
+    CHECK_EQ_I(e.valid, want_valid);
+    if (!want_valid) {
+        CHECK(e.in_db10 == -1 && e.res_db10 == -1 && e.near_delay == -1 && e.near_peak == -1 && e.near_loss_db10 == -1
+              && e.far_delay == -1 && e.far_peak == -1 && e.far_loss_db10 == -1);
+        return;
+    }
+    CHECK(e.near_delay >= 0);
+    if (echo) { CHECK(e.near_peak >= 0); CHECK(e.near_loss_db10 >= 0); }
+    else if (echo == 0) { CHECK(e.near_peak == -1 && e.near_loss_db10 == -1); }
+    if (near_only) { CHECK(e.in_db10 == -1 && e.res_db10 == -1 && e.far_delay == -1 && e.far_peak == -1 && e.far_loss_db10 == -1); }
+    else { CHECK(e.in_db10 >= 0); CHECK(e.res_db10 >= e.in_db10); }
+}
+
 /* in data mode of a V.90 or V.92 call between two of ours: the PCM
  * direction 8000, V.90's V.34 upstream want_up (3429 by default since
  * 0.9.0, 3200 with V90M_OPT_V34_NO_3429), the same at both ends */
@@ -111,6 +141,7 @@ static void pair(const char *name, unsigned mods, v90m_conn conn, int want_up)
     bearer_cfg_clear(&bc);
     if (cp_init(&p, mods, mods, conn, &bc)) { CHECK(0); return; }
     getters_same(p.a.m, "first sample"); getters_same(p.b.m, "first sample");
+    echo_check(p.a.m, "answerer, first sample", 0, 0, 0);
     while (p.t_data < 0 && p.k < 8000L * 40) {
         if (!cp_step(&p)) break;
         if (p.k % 8000 == 0) { getters_same(p.a.m, "start-up"); getters_same(p.b.m, "start-up"); }
@@ -118,6 +149,8 @@ static void pair(const char *name, unsigned mods, v90m_conn conn, int want_up)
     CHECK(p.t_data >= 0);
     getters_same(p.a.m, "data"); getters_same(p.b.m, "data");
     sym_pair_check(p.a.m, p.b.m, conn, want_up);
+    echo_check(p.a.m, "answerer", conn == V90M_CONN_V90, 1, 0);
+    echo_check(p.b.m, "caller", 0, 0, 0);
     k_end = p.k + 8000L;
     while (p.k < k_end && cp_step(&p)) ;
     getters_same(p.a.m, "data + 1 s"); getters_same(p.b.m, "data + 1 s");
@@ -303,6 +336,8 @@ static void v34_symrates(const char *name, unsigned opt_a, int force_n, int want
         if (v90m__orig(p.b.m)->phase == ORIG_V34) top_mp(&v90m__orig(p.b.m)->e.v34.dx, force_n);
     }
     CHECK(p.t_data >= 0);
+    echo_check(p.a.m, "answerer", 1, 0, 0);
+    echo_check(p.b.m, "caller", 1, 0, 0);
     sym_of(p.a.m, &atx, &arx); sym_of(p.b.m, &btx, &brx);
     printf("  data at %.2f s: answerer %d / %d bit/s, symbols tx %d rx %d; caller %d / %d bit/s, tx %d rx %d\n",
            p.t_data / 8000.0, p.a.s.tx_bps, p.a.s.rx_bps, atx, arx, p.b.s.tx_bps, p.b.s.rx_bps, btx, brx);
@@ -352,6 +387,47 @@ static void v34_symrates(const char *name, unsigned opt_a, int force_n, int want
     cp_free(&p);
 }
 
+/* 0.9.0: v90m_get_echo with a hybrid at the caller's end (the answerer's
+ * own signal back from it, 16 samples behind the bearer): the answerer's
+ * near canceller holds a model of it, in V.34 (with the powers) and V.90
+ * (near only); the caller, with no hybrid of its own on the line, none */
+static void echo_call(const char *name, unsigned mods, v90m_conn conn)
+{
+    static cpair_t p;
+    bearer_cfg bc;
+    printf("%s\n", name);
+    bearer_cfg_clear(&bc);
+    bc.noise_a = bc.noise_b = 20; bc.echo_b = 0.1; bc.echo_b_delay = 16;
+    if (cp_init(&p, mods, mods, conn, &bc)) { CHECK(0); return; }
+    while (p.t_data < 0 && p.k < 8000L * 40) if (!cp_step(&p)) break;
+    CHECK(p.t_data >= 0);
+    echo_check(p.a.m, "answerer", 1, conn == V90M_CONN_V90, 1);
+    echo_check(p.b.m, "caller", conn == V90M_CONN_V34, 0, -1);
+    {
+        /* a program built against a smaller v90m_echo: its prefix, the rest
+         * untouched; a larger one: the rest zeroed; the arguments */
+        static union { v90m_echo e; uint8_t b[sizeof(v90m_echo) + 16]; } u;
+        v90m_echo full;
+        size_t cut = offsetof(v90m_echo, far_delay), j;
+        int ok = 1;
+        CHECK_EQ_I(v90m_get_echo(p.a.m, &full, sizeof full), (int)sizeof full);
+        memset(&u, 0xA5, sizeof u);
+        CHECK_EQ_I(v90m_get_echo(p.a.m, &u.e, cut), (int)sizeof full);
+        CHECK_EQ_I(u.e.size, cut);
+        ok &= memcmp((const uint8_t *)&u.e + sizeof u.e.size, (const uint8_t *)&full + sizeof full.size, cut - sizeof full.size) == 0;
+        for (j = cut; j < sizeof u.b; j++) ok &= u.b[j] == 0xA5;
+        memset(&u, 0xA5, sizeof u);
+        CHECK_EQ_I(v90m_get_echo(p.a.m, &u.e, sizeof u.b), (int)sizeof full);
+        for (j = sizeof full; j < sizeof u.b; j++) ok &= u.b[j] == 0;
+        CHECK(ok);
+        CHECK_EQ_I(v90m_get_echo(NULL, &full, sizeof full), V90M_EINVAL);
+        CHECK_EQ_I(v90m_get_echo(p.a.m, NULL, sizeof full), V90M_EINVAL);
+        CHECK_EQ_I(v90m_get_echo(p.a.m, &full, sizeof full.size - 1), V90M_EINVAL);
+        printf("  v90m_echo by size: a smaller size its prefix, a larger the rest zeroed: %s\n", ok ? "yes" : "no");
+    }
+    cp_free(&p);
+}
+
 int main(void)
 {
     prefix();
@@ -365,5 +441,7 @@ int main(void)
     CHECK(sc_points > 0); CHECK_EQ_I(sc_bad, 0);
     v34_symrates("v34 symbol rates", 0, 14, 3429, 33600);
     v34_symrates("v34 symbol rates, V90M_OPT_V34_NO_3429", V90M_OPT_V34_NO_3429, 0, 3200, 28800);
+    echo_call("echo, v34", V90M_MOD_V34, V90M_CONN_V34);
+    echo_call("echo, v90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90);
     T_REPORT("getters_compat");
 }

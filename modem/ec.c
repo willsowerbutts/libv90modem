@@ -1,5 +1,6 @@
 /* Echo canceller. See ec.h. */
 #include "ec.h"
+#include "probe.h"
 
 typedef char ec_ntap_by_8[EC_NTAP % 8 == 0 ? 1 : -1];
 
@@ -113,4 +114,10 @@ void ec_reline(ec_t *e, const int16_t *x)
         e->x[i] = e->x[i + EC_NTAP] = x[k];
         e->energy += (int64_t)x[k] * x[k];
     }
+}
+
+int ec_loss_db10(const ec_t *e)
+{
+    int64_t n = ec_norm(e);
+    return n > 0 ? probe_db10((int64_t)1 << 42, n) : -1;
 }

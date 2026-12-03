@@ -27,7 +27,8 @@
  * What a callback may do to the modem that calls it: v90m_retrain,
  * v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
  * v90m_get_v34_cap, v90m_get_restarts, v90m_get_k56, v90m_get_qc,
- * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr (and anything on another object: every v90m_ec_* and
+ * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
+ * v90m_get_echo (and anything on another object: every v90m_ec_* and
  * v90m_async_* function).
  * v90m_reset returns V90M_ESTATE and changes nothing. v90m_destroy takes effect at the end of
  * the sample under way: no event after it, the rest of the block is
@@ -42,7 +43,7 @@
  * NULL: every function checks the object it is given (and the struct that
  * v90m_get_state, v90m_get_stats, v90m_get_diag, v90m_get_v34_cap,
  * v90m_get_restarts, v90m_get_k56, v90m_get_qc, v90m_get_data_end,
- * v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2 and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
+ * v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_echo and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
  * returning size_t or unsigned long 0, a void one does nothing; the three that
  * read as yes or no give the answer that ends a wait on them: v90m_ec_tx_idle
  * 1 (nothing is owed), v90m_ec_tx_busy and v90m_ec_get_break 0. A NULL buffer with a length above 0 is refused the same way:
@@ -1207,6 +1208,37 @@ typedef struct {
     unsigned   hints;           /* v90m_line_hint */
 } v90m_line_events;
 
+/* The echo cancellers (0.9.0, the link supervisor's stage 1, #23): where
+ * each one has put the echo of what we send, and how much of it it takes
+ * away. A VoIP jitter buffer that grows or shrinks moves the echo; once it
+ * leaves its canceller's window it is no longer cancelled, its model fades
+ * (the loss rises) and the SNR falls, with no lower rate to mend it. Cheap;
+ * fine to read after every sample. Versioned by size as v90m_get_phase2 is:
+ * give sizeof(v90m_echo) as the program knows it; the library fills
+ * min(size, its own sizeof) octets, zeroes the rest of a larger size, sets
+ * e->size to the octets filled and returns its own sizeof (later releases
+ * append members at the end only, after reserved0); V90M_EINVAL for NULL m
+ * or e or a size under sizeof(size_t). v90m_status.echo is the same, whole. */
+typedef struct {
+    size_t size;                /* octets filled (set by v90m_get_echo) */
+    int valid;                  /* 1: the figures below are live: V.34 (either role) or the
+                                   answering V.90 / V.92 modem's V.34 upstream, in data mode
+                                   or a rate renegotiation. 0 otherwise, and every figure -1 */
+    int in_db10, res_db10;      /* received power into the cancellers and left after them, 0.1 dB
+                                   below full scale (32767 squared); -1 where not measured (V.90) */
+    int near_delay;             /* samples from our sending to the start of the near canceller's
+                                   window (12 ms long) */
+    int near_peak;              /* its strongest tap within that window */
+    int near_loss_db10;         /* the echo path's loss as modelled, 0.1 dB; -1 while the model
+                                   is empty */
+    int far_delay, far_peak, far_loss_db10;    /* the same for the far canceller (the echo a
+                                   round trip later, V.34 only); -1 when there is none */
+    int reserved0;              /* always 0: the struct ends on its alignment, so that a
+                                   member appended later is never in padding a smaller
+                                   build of the program did not read */
+} v90m_echo;
+int      v90m_get_echo(const v90m_t *m, v90m_echo *e, size_t size);
+
 /* Every status above in one call (0.8.0, API-I1; owner D-F3). The members
  * are the structs the separate getters fill, field for field the same
  * values at the same moment; those getters stay (thin parts of this one:
@@ -1237,9 +1269,8 @@ typedef struct {
     v90m_data_end    data_end;
     v90m_negotiation negotiation;
     v90m_line_events line;          /* the host's line events (v90m_line_gap ...) */
-    /* appended only, from here on. The symbol rates (0.8.1) come first;
-     * 0.9.0 stage 1's v90m_echo (the link supervisor, #23) goes after
-     * them, and anything later after that. */
+    /* appended only, from here on: the symbol rates (0.8.1), then the
+     * echo cancellers (0.9.0), and anything later after them. */
     int              pad_080;       /* always 0. 0.8.0's struct ends here (line, at 348 on
                                        a 64-bit host, padded to its sizeof 352; 344 on
                                        32-bit): this takes that padding, so that every
@@ -1258,6 +1289,7 @@ typedef struct {
      * V.92 with PCM upstream 8000 both ways */
     int              tx_sym_rate;
     int              rx_sym_rate;
+    v90m_echo        echo;          /* (0.9.0) v90m_get_echo */
 } v90m_status;
 int      v90m_get_status(const v90m_t *m, v90m_status *s, size_t size);
 

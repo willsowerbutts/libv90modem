@@ -1,18 +1,27 @@
 prefix
-  size   8 of 360: the prefix, the rest untouched: yes
-  size 144 of 360: the prefix, the rest untouched: yes
-  size 308 of 360: the prefix, the rest untouched: yes
+  size   8 of 408: the prefix, the rest untouched: yes
+  size 144 of 408: the prefix, the rest untouched: yes
+  size 308 of 408: the prefix, the rest untouched: yes
 options_field
   every option valid in .options: yes; a modulation or an unknown bit there: V90M_EINVAL
   V90M_OPT_NEG_EVENTS in .modulations / in .options: 6 / 6 negotiation events, the caller heard the same
 v90
+  echo, answerer, first sample: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   symbols a second: answerer tx 8000 rx 3429, caller tx 3429 rx 8000
+  echo, answerer: valid 1, in -1 res -1, near 0+-1 loss -1, far -1+-1 loss -1
+  echo, caller: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   30 moments, both ends, 0 with a member off its getter; ended 4 / 0
 v90, V90M_OPT_V34_NO_3429 both ends
+  echo, answerer, first sample: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   symbols a second: answerer tx 8000 rx 3200, caller tx 3200 rx 8000
+  echo, answerer: valid 1, in -1 res -1, near 0+-1 loss -1, far -1+-1 loss -1
+  echo, caller: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   30 moments, both ends, 0 with a member off its getter; ended 4 / 0
 v92
+  echo, answerer, first sample: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   symbols a second: answerer tx 8000 rx 8000, caller tx 8000 rx 8000
+  echo, answerer: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
+  echo, caller: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   38 moments, both ends, 0 with a member off its getter; ended 0 / 3
 x2
   17 moments, 0 with a member off its getter; data at 10.67 s, end 4
@@ -22,11 +31,23 @@ k56flex
   symbols a second: before data tx 0 rx 0, connected tx 8000 rx 3200, after the end tx 8000 rx 3200
 every call: 138 moments, 0 with a member off its getter
 v34 symbol rates
+  echo, answerer: valid 1, in 208 res 208, near 0+-1 loss -1, far 298+-1 loss -1
+  echo, caller: valid 1, in 208 res 208, near 0+-1 loss -1, far 299+-1 loss -1
   data at 8.75 s: answerer 33600 / 33600 bit/s, symbols tx 3429 rx 3429; caller 33600 / 33600 bit/s, tx 3429 rx 3429
   0.8.0's size: the prefix, the symbol rates untouched: yes
   after the end: answerer tx 3429 rx 3429
 v34 symbol rates, V90M_OPT_V34_NO_3429
+  echo, answerer: valid 1, in 208 res 208, near 0+-1 loss -1, far 298+-1 loss -1
+  echo, caller: valid 1, in 206 res 206, near 0+-1 loss -1, far 299+-1 loss -1
   data at 8.80 s: answerer 28800 / 28800 bit/s, symbols tx 3200 rx 3200; caller 28800 / 28800 bit/s, tx 3200 rx 3200
   0.8.0's size: the prefix, the symbol rates untouched: yes
   after the end: answerer tx 3200 rx 3200
-getters_compat: 131 checks, 0 failures
+echo, v34
+  echo, answerer: valid 1, in 205 res 206, near 330+8 loss 216, far -1+-1 loss -1
+  echo, caller: valid 1, in 206 res 206, near 1090+4 loss 481, far -1+-1 loss -1
+  v90m_echo by size: a smaller size its prefix, a larger the rest zeroed: yes
+echo, v90
+  echo, answerer: valid 1, in -1 res -1, near 330+8 loss 215, far -1+-1 loss -1
+  echo, caller: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
+  v90m_echo by size: a smaller size its prefix, a larger the rest zeroed: yes
+getters_compat: 261 checks, 0 failures

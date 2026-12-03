@@ -31,6 +31,9 @@ int     ec_peak(const ec_t *e);
 /* Sum of the squared taps, Q42: the echo path's gain squared, as modelled (the
  * squares of EC_NTAP saturated taps would not fit in Q48). */
 int64_t ec_norm(const ec_t *e);
+/* The echo path's loss as modelled (ec_norm), 0.1 dB; -1 while the model is
+ * empty */
+int     ec_loss_db10(const ec_t *e);
 /* The transmit history as it is now, x[0] the newest: what the reference
  * was, moved (a host's slip moved the echo; v90arx_slip). The taps stay */
 void    ec_reline(ec_t *e, const int16_t *x);
