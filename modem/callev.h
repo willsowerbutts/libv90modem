@@ -32,6 +32,7 @@
  * (some 18 hours of retrains back to back) */
 #define CEV_LAST_RT 1u      /* flags: the last begun was a retrain */
 #define CEV_HOST_DUE 2u     /* flags: the host asked for a retrain not counted yet */
+#define CEV_HOST_RN 4u      /* flags: the host asked for a renegotiation whose stop has not come */
 typedef struct {
     uint32_t now;           /* samples since the call's first (the API's clock: wraps after 6.2 days) */
     uint32_t last_at;       /* the clock where the last counted one began */
@@ -39,7 +40,7 @@ typedef struct {
     uint16_t rt_far;        /* retrains begun by the far end */
     uint16_t rt_host;       /* ... by us, asked for by the host (v90m_retrain) */
     uint8_t  last;          /* CEV_* of the last begun, CEV_NONE before the first */
-    uint8_t  flags;         /* CEV_LAST_RT, CEV_HOST_DUE */
+    uint8_t  flags;         /* CEV_LAST_RT, CEV_HOST_DUE, CEV_HOST_RN */
 } callev_t;
 typedef char callev_size_check[sizeof(callev_t) == 16 ? 1 : -1];
 

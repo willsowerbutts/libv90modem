@@ -257,12 +257,13 @@ static void test_cfg(void)
 #else
     CHECK_EQ_I(sizeof(v90m_phase2_t), 280);
 #endif
+    /* (0.9.0: peer_busy appended, 4 octets and the padding to an 8-octet member) */
 #if ULONG_MAX == 0xFFFFFFFFu && SIZE_MAX == 0xFFFFFFFFu
-    CHECK_EQ_I(sizeof(v90m_ec_status), 208);
+    CHECK_EQ_I(sizeof(v90m_ec_status), 212);
 #elif ULONG_MAX == 0xFFFFFFFFu
-    CHECK_EQ_I(sizeof(v90m_ec_status), 224);
+    CHECK_EQ_I(sizeof(v90m_ec_status), 232);
 #else
-    CHECK_EQ_I(sizeof(v90m_ec_status), 296);
+    CHECK_EQ_I(sizeof(v90m_ec_status), 304);
 #endif
     CHECK(v90m_ec_mem_size() <= V90M_EC_MEM_SIZE);
     CHECK(v90m_async_mem_size() <= V90M_ASYNC_MEM_SIZE);

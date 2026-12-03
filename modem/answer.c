@@ -364,6 +364,17 @@ int answer_p34_echo(const answer_t *a, v34dx_echo_t *e)
     return 0;
 }
 
+int answer_renegotiate(answer_t *a)
+{
+    switch (a->phase) {
+    case ANS_V34: return v34ans_renegotiate(&a->v34, 0);
+    case ANS_V90: return p34d_renegotiate(&a->p34);
+    case ANS_V92: return v92d_renegotiate(&a->u.v92);
+    case ANS_V32: return v32_renegotiate(&a->u.v32, V32_NRATES - 1);
+    default: return -1;
+    }
+}
+
 int answer_cleardown(answer_t *a) { return a->s->cleardown ? a->s->cleardown(a) : -1; }
 
 int answer_retrain(answer_t *a) { return a->s->retrain ? a->s->retrain(a) : -1; }

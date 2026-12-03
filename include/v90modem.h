@@ -25,7 +25,7 @@
  * calling thread.
  *
  * What a callback may do to the modem that calls it: v90m_retrain,
- * v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
+ * v90m_renegotiate, v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
  * v90m_get_v34_cap, v90m_get_restarts, v90m_get_k56, v90m_get_qc,
  * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
  * v90m_get_echo (and anything on another object: every v90m_ec_* and
@@ -563,6 +563,17 @@ int      v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n
  * the call with V90M_END_RETRAIN_FAILED (the receiver's after a cleardown,
  * V.90 9.7 / V.92 9.11). */
 int      v90m_retrain(v90m_t *m);
+/* (0.9.0) Ask for a rate renegotiation at the limits as they are: some 0.5
+ * s without data, where a retrain takes 8. It begins both ends' frames
+ * again, as for a far receiver that has lost its place in ours and decodes
+ * nothing right while it stays locked. V.34 (11.6) and V.32bis (8.1, up to
+ * the highest rate both ends have), either role; answering V.90 (its V.34
+ * upstream, 9.6.1.1) and V.92 (its PCM upstream); calling V.90 and V.92
+ * (9.6.2.1, 9.8.2.1: the downstream designed anew on the line as it is) and
+ * x2. Counted as v90m_get_restarts' V90M_CAUSE_HOST, unless the far end's
+ * renegotiation began first. V90M_OK, or V90M_ESTATE (another modulation,
+ * not in data mode, or one under way). */
+int      v90m_renegotiate(v90m_t *m);
 /* Hang up, telling the far modem where the modulation has a way to (V.90
  * 9.7, V.92 9.11, V.34 11.7, either role): V90M_OK when that has begun
  * (V90M_EV_ENDED follows within a fraction of a second; V.92 answering: the
@@ -847,7 +858,7 @@ typedef enum {
     V90M_CAUSE_RX_LOST,     /* ours: our receiver lost the far end's data or
                                signal (V.34's and V.90's dead receiver, HST's
                                receiver out of data or its carrier gone) */
-    V90M_CAUSE_HOST,        /* ours: v90m_retrain */
+    V90M_CAUSE_HOST,        /* ours: v90m_retrain, or (0.9.0) v90m_renegotiate */
     V90M_CAUSE_RX_FRAMES    /* (added in 0.7.7) ours: our V.34 receiver found itself
                                out of step with the far end's data frames (V.34's
                                and V.90's upstream: the stream moved by whole
@@ -1511,6 +1522,9 @@ typedef struct {
     unsigned long rx_unknown;       /* MNP: valid frames of an unknown type */
     int rx_unknown_id;              /* MNP: the first octet of the last of them */
     int peer_ld_reason;             /* MNP: the reason in the far end's LD, 0 none */
+    int peer_busy;                  /* (0.9.0) the far end cannot take our data now: LAPM's RNR
+                                       (8.4.7), MNP's credit 0. Its T401 expiries meanwhile are
+                                       no sign of a line in trouble */
 } v90m_ec_status;
 
 void        v90m_ec_cfg_default(v90m_ec_cfg *cfg, int originator);

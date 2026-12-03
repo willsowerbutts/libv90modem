@@ -4,4 +4,12 @@
   V.34 renegotiation cut off: ends 8 / 8, renegotiations 1 / 1
   V.90 renegotiation cut off: ends 8 / 8, renegotiations 1 / 1
   V.92 renegotiation cut off: ends 8 / 8, renegotiations 1 / 1
-renegotiations: 51 checks, 0 failures
+  V.34, the caller's: renegotiations 1 / 1, retrains 0 / 0, last host / far
+  V.90, the caller's: renegotiations 1 / 1, retrains 0 / 0, last host / far
+  V.92, the caller's: renegotiations 1 / 1, retrains 0 / 0, last host / far
+  V.32bis, the caller's: renegotiations 1 / 1, retrains 0 / 0, last host / far
+  V.34, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
+  V.90, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
+  V.92, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
+  V.32bis, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
+renegotiations: 148 checks, 0 failures

@@ -9,6 +9,7 @@ lr_off: MNP off, an LR in start-stop: start-stop at T400, as 0.6.0
 status: k 8, N401 64, opt 0; the peer's LD 255: reason 2
 breaks: the peer's LN 1 delivered as a break, ours with 300 octets after it: delivered
 busy: the user held off, credit 0, then 12000 octets intact
+peer_busy: credit 0 from the far end for 3 s: peer_busy 2996 ms, then 0
 release_mode2: busy for 120 bits, the peer got LD 255
 release_mode3: busy for 69 bits, the peer got LD 255
 abort_mnp: after the abort the peer heard 0 frames more
@@ -20,4 +21,4 @@ lr_300: an MNP caller at 300 bit/s, framing 2: state 0 at 750 ms (T400 held), th
 t400_hold: at 300 bit/s an LR's start that never ends: start-stop at 2750 ms; a bad LR: at its end, 1214 ms; SYN DLE STX typed at 600 ms: start-stop at 750 ms (MNP off: 750 ms), 11 of 11 characters
 rates_300: rates given before MNP: 4 KiB each way intact at 300 bit/s in 139.7 s, T401 expiries 0, LTs again 0
 rates_300: rates given once connected: 4 KiB each way intact at 300 bit/s in 139.7 s, T401 expiries 0, LTs again 0
-test_ec_mnp: 168 checks, 0 failures
+test_ec_mnp: 171 checks, 0 failures

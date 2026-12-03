@@ -67,7 +67,7 @@
     X(async_overruns) X(async_framing) \
     X(protocol) X(mnp_framing) X(mnp_opt) X(mnp_streamlined) \
     X(hst) X(hst_rates) X(hst_back300) X(attn_tx) X(attn_rx) \
-    X(rx_unknown) X(rx_unknown_id) X(peer_ld_reason)
+    X(rx_unknown) X(rx_unknown_id) X(peer_ld_reason) X(peer_busy)
 
 /* every member of v90m_ec_cfg is an int on the list */
 #define V90M_EC_FIELD_ONE(pub, in, lo, hi) + 1

@@ -71,6 +71,28 @@ none before the call connects; V.34 at both ends, V.90 at both ends,
 V.32bis at both ends in data mode; the best from 20 s into data mode; the
 noise the answerer hears raised 20 dB, the step seen 250 ms after; the
 host's gap and hint as evidence for a second each.
+### Added, either role: `v90m_renegotiate` and `v90m_ec_status.peer_busy` (the link supervisor's stage 1)
+
+- `v90m_renegotiate`: a rate renegotiation the host asks for, at the
+  limits as they are (#24). V.34 and V.32bis either role, answering V.90
+  and V.92, calling V.90, V.92 and x2; some 0.5 s without data where a
+  retrain takes 8, and it begins both ends' frames again (a far receiver
+  that lost its place in ours, which a transmit slip leaves locked and
+  wrong). Counted in `v90m_get_restarts` as `V90M_CAUSE_HOST` (before,
+  only `v90m_retrain`'s), unless the far end's renegotiation began first.
+  From Will Sowerbutts's voip-fixes (9e5b9f6). `test_reneg`: from either
+  end in V.34, V.90, V.92 and V.32bis, counted once at both ends, no
+  retrain, the host's at the end that asked and the far end's at the
+  other; `V90M_ESTATE` before data mode.
+- `v90m_ec_status.peer_busy`: the far end cannot take our data now (LAPM's
+  RNR, MNP's credit 0), so that a host or the supervisor does not read the
+  T401 expiries meanwhile as a line in trouble. From voip-fixes (9e5b9f6).
+  `test_v42` (flow control: 1 while the reader holds off, 0 after) and
+  `test_ec_mnp` (the far end's credit 0 for 3 s: 1 for 2996 ms, then 0).
+- ABI: `v90m_ec_status` grows by `peer_busy`, from 296 to 304 octets on
+  x86-64 (208 to 212 with 32-bit longs and size_t, 224 to 232 on LLP64), so
+  0.9.0's SONAME must change; `v90m_mem_size()` and `v90m_ec_mem_size()`
+  are unchanged.
 
 ### Added, calling: the PCM downstream moves back in step at a reported slip (line E11)
 

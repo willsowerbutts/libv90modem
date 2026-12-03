@@ -456,6 +456,11 @@ int     answer_v34_echo(const answer_t *a, v34dx_echo_t *e);
 /* ... and V.90's (V.92's with V.34 upstream): its near canceller only, the
  * powers -1 (p34d does not measure them) */
 int     answer_p34_echo(const answer_t *a, v34dx_echo_t *e);
+/* Data mode: a rate renegotiation of ours at the limits as they are: V.34
+ * (11.6), V.90's V.34 upstream (9.6.1.1), V.92's PCM upstream, V.32bis (8.1,
+ * up to the highest rate both ends have). Returns 0, or -1 (another
+ * modulation, not in data mode, or one under way) */
+int     answer_renegotiate(answer_t *a);
 /* V.92, V.90 or V.34 data mode: start a retrain. Returns 0, or -1. */
 int     answer_retrain(answer_t *a);
 /* 1 while the modem carries user data in both directions: connected, not

@@ -492,9 +492,15 @@ static void test_flow_control(int comp)
     }
     CHECK(tap_count(&tb, 0x03, 0x05) + tap_count(&tb, 0x01, 0x05) >= 1);    /* RNR seen */
     CHECK(both(V42EC_CONNECTED));                       /* busy is not a failure */
+    {
+        v42ec_status_t st;
+        v42ec_get_status(&A, &st); CHECK_EQ_I(st.peer_busy, 1);     /* B's RNR */
+        v42ec_get_status(&B, &st); CHECK_EQ_I(st.peer_busy, 0);
+    }
     check_flow(&ba);
     ab.reading = 1;
     CHECK(run_until_done(60000) >= 0);
+    { v42ec_status_t st; v42ec_get_status(&A, &st); CHECK_EQ_I(st.peer_busy, 0); }
     check_flow(&ab);
     CHECK_EQ_I(A.l.lapm.violations, 0); CHECK_EQ_I(B.l.lapm.violations, 0);
 }

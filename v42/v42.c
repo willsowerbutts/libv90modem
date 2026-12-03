@@ -1036,10 +1036,12 @@ void v42ec_get_status(const v42ec_t *e, v42ec_status_t *st)
         st->attn_tx = m->attn_tx; st->attn_rx = m->attn_rx;
         st->rx_unknown = m->rx_unknown; st->rx_unknown_id = m->rx_unknown_id;
         st->peer_ld_reason = m->peer_ld_reason;
+        st->peer_busy = m->state == MNP_S_CONNECTED && m->credit == 0;
         return;
     }
     st->k_tx = l->k_tx; st->k_rx = l->k_rx;
     st->n401_tx = l->n401_tx; st->n401_rx = l->n401_rx;
+    st->peer_busy = l->peer_busy;
     if (l->v44_tx || l->v44_rx) {
         st->comp_alg = V42EC_COMP_V44;
         st->comp_tx = l->v44_tx; st->comp_rx = l->v44_rx;

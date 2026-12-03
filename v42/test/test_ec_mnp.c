@@ -510,6 +510,26 @@ static void busy(void)
     printf("busy: the user held off, credit 0, then 12000 octets %s\n", ok && down.h_out == down.h_in ? "intact" : "DAMAGED");
 }
 
+/* the far end gives credit 0 for 3 s after it connects: the endpoint's
+ * status says so (peer_busy) while it lasts, and not once the credit is back */
+static void peer_busy(void)
+{
+    mnp_peer_cfg pc = peer_cfg(3);
+    v42ec_status_t st;
+    long busy_ms = 0;
+    pc.zero_credit_ms = 3000;
+    rig_init(&R, SRC_PEER, 1, 1, &pc);
+    while (R.ms < 6000) {
+        rig_ms(&R);
+        v42ec_get_status(&R.e, &st);
+        if (st.peer_busy) busy_ms++;
+    }
+    CHECK_EQ_I(v42ec_state(&R.e), V42EC_CONNECTED);
+    CHECK(busy_ms >= 2500 && busy_ms <= 3100);
+    CHECK_EQ_I(st.peer_busy, 0);
+    printf("peer_busy: credit 0 from the far end for 3 s: peer_busy %ld ms, then 0\n", busy_ms);
+}
+
 /* a release in framing mode 2: the transmitter is busy until the LD has
  * left (F24) */
 static void release_mode2(void)
@@ -826,6 +846,7 @@ int main(void)
     status();
     breaks();
     busy();
+    peer_busy();
     release_mode2();
     release_mode3();
     abort_mnp();

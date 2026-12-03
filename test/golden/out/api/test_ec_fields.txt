@@ -1,4 +1,4 @@
 ec cfg: 44 values per field, 34 fields, 42998 configurations (919 valid), 0 differ
 ec defaults: the same for originator -1, 0, 1, 2
-ec status: 49 fields listed and 3 of the endpoint's, the same
+ec status: 50 fields listed and 3 of the endpoint's, the same
 ec fields: 14 checks, 0 failures

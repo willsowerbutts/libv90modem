@@ -108,6 +108,7 @@ static void old_status_out(v90m_ec_status *st, const v42ec_status_t *sp, const v
     st->mnp_streamlined = s.mnp_streamlined; st->hst = s.hst; st->hst_rates = s.hst_rates;
     st->hst_back300 = s.hst_back300; st->attn_tx = s.attn_tx; st->attn_rx = s.attn_rx;
     st->rx_unknown = s.rx_unknown; st->rx_unknown_id = s.rx_unknown_id; st->peer_ld_reason = s.peer_ld_reason;
+    st->peer_busy = s.peer_busy;     /* (0.9.0) */
 }
 
 /* ---- the values tried ---- */
@@ -267,7 +268,7 @@ static void test_status(void)
         CHECK(memcmp(&s1, &s2, sizeof s1) == 0);
     }
     printf("ec status: %d fields listed and 3 of the endpoint's, the same\n", n);
-    CHECK_EQ_I(n, 49);
+    CHECK_EQ_I(n, 50);         /* (0.9.0: peer_busy) */
 }
 
 int main(void)

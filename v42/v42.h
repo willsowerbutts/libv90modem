@@ -191,6 +191,7 @@ typedef struct {
     unsigned long rx_unknown;    /* MNP: valid frames of an unknown type */
     int rx_unknown_id;       /* MNP: the first octet of the last of them */
     int peer_ld_reason;      /* MNP: the reason of the far end's LD, 0 none */
+    int peer_busy;           /* the far end cannot take our data now: LAPM's RNR, MNP's credit 0 */
 } v42ec_status_t;
 
 typedef struct {

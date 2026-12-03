@@ -512,6 +512,8 @@ static inline void after(v90m_t *m, int orig)
         if (!moving) {
             m->reneg_pending = connected && !retraining_of(m, orig) && !failed
                                ? (uint8_t)(orig ? orig_reneg_cev(&m->u.o) : answer_reneg_cev(&m->u.a)) : 0;
+            if ((ev->flags & CEV_HOST_RN) && m->reneg_pending && m->reneg_pending != CEV_FAR) m->reneg_pending = CEV_HOST;
+            ev->flags &= (uint8_t)~CEV_HOST_RN;
             m->reneg_at = ev->now - 1;  /* the clock the engines saw in this sample */
         } else if (m->reneg_pending) {
             m->renegotiations++;
@@ -645,6 +647,18 @@ int v90m_retrain(v90m_t *m)
     was = ev->flags; ev->flags |= CEV_HOST_DUE;
     r = ORIGINATING(m) ? orig_retrain(&m->u.o) : answer_retrain(&m->u.a);
     if (r != 0) { ev->flags = (uint8_t)((ev->flags & ~CEV_HOST_DUE) | (was & CEV_HOST_DUE)); return V90M_ESTATE; }
+    return V90M_OK;
+}
+
+int v90m_renegotiate(v90m_t *m)
+{
+    callev_t *ev;
+    int r;
+    if (!m) return V90M_EINVAL;
+    r = ORIGINATING(m) ? orig_renegotiate(&m->u.o, 0) : answer_renegotiate(&m->u.a);
+    if (r != 0) return V90M_ESTATE;
+    ev = ORIGINATING(m) ? &m->u.o.ev : &m->u.a.ev;
+    ev->flags |= CEV_HOST_RN;
     return V90M_OK;
 }
 
