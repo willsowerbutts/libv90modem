@@ -471,6 +471,7 @@ static void reneg_limits(v34dx_t *p)
             if ((p->up_flags & DX_UP_LAST) && n <= p->rx_rate / 2400) {
                 p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
                 p->up_flags = (uint8_t)(p->up_flags & ~DX_UP_LAST);
+                supnote(&p->note, SUPR_UP_REFUSED, SUPA_NONE, CEV_RATE_UP, 0);
             }
             p->line_n = n;
         }
@@ -481,15 +482,17 @@ static void reneg_limits(v34dx_t *p)
 /* the receiver's error has been above what the rate needs for a second */
 /* one_step: when the measure leaves nothing, a step down, not a retrain (the B1 of a renegotiation
  * undecodable: the receiver's error may be a slip's, not the line's) */
-static void rate_down(v34dx_t *p, int one_step)
+static void rate_down(v34dx_t *p, int one_step, int rule)
 {
+    int cause = rule == SUPR_DROP ? CEV_OF(WHY_RX_ERRORS) : CEV_B1;
     /* (the error's mean, v34up_mse_mean: 0.8.0 F20) */
     int n = v34up_rate_n(v34up_snr_db10(v34up_mse_mean(&p->up)) - Q_MARGIN_DB10, p->cfg.sym_rate), cur = p->rx_rate / 2400;
     if (n >= cur) n = cur - 1;
     /* (one_step: the measure says nothing is left, the error a slip's, it
      * may be: a step under the B1 that failed, not a retrain) */
     if (one_step && n < (p->cfg.sym_rate == 2400 ? 1 : 2)) n = (cur < p->line_n ? cur : p->line_n) - 1;
-    if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { retrain(p, WHY_RX_ERRORS); return; }
+    if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { supnote(&p->note, rule, SUPA_RETRAIN, cause, 0); retrain(p, WHY_RX_ERRORS); return; }
+    supnote(&p->note, rule, SUPA_RATE_DOWN, cause, n * 2400);
     /* an up-step of ours that a drop followed within the grace: the line
      * sits on the edge; wait twice as long before the next one (60 s at
      * most). t_rate is the up-step's or restore's */
@@ -531,6 +534,7 @@ static void up_watch(v34dx_t *p)
     p->up_good = 0;
     p->line_n = n > from ? from : n;
     p->up_flags = (uint8_t)((from << 4) | DX_UP_DROPPED | DX_UP_LAST);
+    supnote(&p->note, SUPR_UP_STEP, SUPA_RATE_UP, CEV_RATE_UP, p->line_n * 2400);
     rate_moved(p);
     set_mp_limits(p, 0);
     start_reneg_tx(p);
@@ -559,6 +563,7 @@ static void s_heard(v34dx_t *p)
     if (p->state == DX_DATA && (p->up_flags & DX_UP_DROPPED) && (p->up_flags >> 4) > p->line_n) {
         p->line_n = p->up_flags >> 4; set_mp_limits(p, 0);
         p->up_flags |= DX_UP_LAST; rate_moved(p);
+        supnote(&p->note, SUPR_FAR_RESTORE, SUPA_RATE_UP, CEV_FAR, p->line_n * 2400);
     }
     if (p->state == DX_DATA) enter(p, DX_RN_S);
 }
@@ -670,10 +675,13 @@ static int rs_slip(const v34dx_t *p)
 static void resync_rule(v34dx_t *p, int32_t inrow)
 {
     unsigned run, byp, bypl; int relapse;
-    if (!rs_worse(p, &run, &byp, &bypl, &relapse)) rs_go(p, run, bypl);
-    else if (rs_slip(p) && rs_bypass(p, byp)) rs_go(p, run, byp + 1);
-    else if (!rs_slip(p) && inrow >= V34UP_BAD_SYMS / 2 && bypl < DX_RS_RUN) rs_go(p, run, bypl + 1);   /* (F19's rule) */
-    else { p->up_spare = 0; rate_down(p, 0); }
+    int rx = CEV_OF(WHY_RX_ERRORS);
+    if (!rs_worse(p, &run, &byp, &bypl, &relapse)) { supnote(&p->note, SUPR_RESYNC, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, bypl); }
+    else if (rs_slip(p) && rs_bypass(p, byp)) { supnote(&p->note, SUPR_RESYNC_BYPASS, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, byp + 1); }
+    else if (!rs_slip(p) && inrow >= V34UP_BAD_SYMS / 2 && bypl < DX_RS_RUN) {
+        supnote(&p->note, SUPR_RESYNC_F19, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, bypl + 1);    /* (F19's rule) */
+    }
+    else { p->up_spare = 0; rate_down(p, 0, SUPR_DROP); }
 }
 
 /* On each data symbol with nothing from the watches: the host's slip
@@ -693,9 +701,13 @@ static void rs_tick(v34dx_t *p)
     if (rs_slip(p)) {
         unsigned run, byp, bypl; int relapse, worse = rs_worse(p, &run, &byp, &bypl, &relapse);
         p->up_spare = 0;
-        if (relapse || !v34up_budget(p->now, &p->host_at, &p->host_used, (uint32_t)MS(DX_HOST_EVERY_MS), DX_HOST_BURST)) return;
-        if (!worse) rs_go(p, run, bypl);
-        else if (rs_bypass(p, byp)) rs_go(p, run, byp + 1);
+        if (relapse || !v34up_budget(p->now, &p->host_at, &p->host_used, (uint32_t)MS(DX_HOST_EVERY_MS), DX_HOST_BURST)) {
+            supnote(&p->note, SUPR_HOST_SLIP_REFUSED, SUPA_NONE, CEV_FRAMES, 0);
+            return;
+        }
+        if (!worse) { supnote(&p->note, SUPR_HOST_SLIP, SUPA_RENEG_SAME, CEV_FRAMES, 0); rs_go(p, run, bypl); }
+        else if (rs_bypass(p, byp)) { supnote(&p->note, SUPR_HOST_SLIP_BYPASS, SUPA_RENEG_SAME, CEV_FRAMES, 0); rs_go(p, run, byp + 1); }
+        else supnote(&p->note, SUPR_HOST_SLIP_REFUSED, SUPA_NONE, CEV_FRAMES, 0);
     } else if (d > MS(DX_SLIP_WAIT_MS + DX_SLIP_HOST_MS)) p->up_spare = 0;
 }
 
@@ -855,12 +867,14 @@ static void rx_symbol(v34dx_t *p)
             if (p->in_reneg && !(p->stop_note & DX_NOTE_FAR) && (!(p->up_flags & DX_UP_LAST) || (p->up_flags & DX_RN_FRAMES) || (p->up_flags2 & DX_RESYNC))) {
                 /* (in_reneg 0 first: the drop is a renegotiation of its own,
                  * begun afresh, neg_reset) */
-                p->in_reneg = 0; p->up_flags2 = 0; rate_down(p, 1); p->up_flags |= DX_HOLD; v34up_hold(&p->up);
+                p->in_reneg = 0; p->up_flags2 = 0; rate_down(p, 1, SUPR_B1_OURS_STEP); p->up_flags |= DX_HOLD; v34up_hold(&p->up);
             }
-            else if (p->in_reneg) retrain(p, WHY_RX_ERRORS);    /* (the far end's, or our up-step's) */
-            else fail(p, DX_ERR_B1);
+            else if (p->in_reneg) {     /* (the far end's, or our up-step's) */
+                supnote(&p->note, SUPR_B1_FAR_RETRAIN, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
+            }
+            else { supnote(&p->note, SUPR_B1_FAIL, SUPA_GIVE_UP, CEV_B1, 0); fail(p, DX_ERR_B1); }
             break;
-        case V34UP_DEAD:   retrain(p, WHY_RX_LOST); break;
+        case V34UP_DEAD:   supnote(&p->note, SUPR_DEAD, SUPA_RETRAIN, CEV_OF(WHY_RX_LOST), 0); retrain(p, WHY_RX_LOST); break;
         /* the error watch: the error above what the rate needs for a
          * second. A slip of the bearer does that too: the decoder out of
          * step with the far encoder's frames makes wrong decisions about a
@@ -874,12 +888,12 @@ static void rx_symbol(v34dx_t *p)
          * counted a window out of step says slip whenever. Cost on a line
          * that got worse: one renegotiation, the drop some 2 s later */
         case V34UP_SLOW:
-            if (v34_rx_frames_suspect(&p->up.vrx)) frames_reneg(p, 0);
+            if (v34_rx_frames_suspect(&p->up.vrx)) { supnote(&p->note, SUPR_SLOW_FRAMES, SUPA_RENEG_SAME, CEV_FRAMES, 0); frames_reneg(p, 0); }
             else resync_rule(p, inrow);
             break;
-        case V34UP_LOST:   fail(p, DX_ERR_CARRIER); break;
+        case V34UP_LOST:   supnote(&p->note, SUPR_LOST, SUPA_GIVE_UP, CEV_OF(WHY_RX_LOST), 0); fail(p, DX_ERR_CARRIER); break;
         /* out of step with the far end's frames (0.7.7's watch) */
-        case V34UP_FRAMES: frames_reneg(p, 0); break;
+        case V34UP_FRAMES: supnote(&p->note, SUPR_FRAMES, SUPA_RENEG_SAME, CEV_FRAMES, 0); frames_reneg(p, 0); break;
         /* nothing wrong: is the line good again for more? (0.8.0) */
         case V34UP_NONE:
             rs_tick(p);

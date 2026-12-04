@@ -396,11 +396,14 @@ static void rx_symbol(x2d_t *d)
          * owner's decision D-E1: an upstream out of step stays garbled for
          * the rest of the call; spec X1's retrain, X2D_RT_MAX as for any) */
         if (ev == V34UP_B1_BAD) {
+            supnote(&d->note, SUPR_X2_B1, d->state == X2D_RENEG ? SUPA_RETRAIN : SUPA_GIVE_UP, CEV_B1, 0);
             if (d->state == X2D_RENEG) rt_begin(d, 1, WHY_RX_ERRORS); else end(d, X2D_ERR_B1);
         } else if (ev == V34UP_FRAMES) {
-            if (d->state == X2D_DATA) rt_begin(d, 1, WHY_RX_FRAMES);
+            if (d->state == X2D_DATA) { supnote(&d->note, SUPR_X2_FRAMES, SUPA_RETRAIN, CEV_FRAMES, 0); rt_begin(d, 1, WHY_RX_FRAMES); }
         } else if (ev != V34UP_NONE) {
-            if (d->cfg.server_rt && d->state == X2D_DATA) rt_begin(d, 1, WHY_RX_LOST); else end(d, X2D_ERR_CARRIER);
+            int rt = d->cfg.server_rt && d->state == X2D_DATA;
+            supnote(&d->note, SUPR_X2_LOST, rt ? SUPA_RETRAIN : SUPA_GIVE_UP, CEV_OF(WHY_RX_LOST), 0);
+            if (rt) rt_begin(d, 1, WHY_RX_LOST); else end(d, X2D_ERR_CARRIER);
         }
         /* a deaf upstream (0.8.0, owner's decision D-F2): the error over
          * the rate's limit (what V.34's watch takes for a rate too high)
@@ -411,7 +414,11 @@ static void rx_symbol(x2d_t *d)
          * point (27 dB) is over the limit three quarters of the time, for
          * at most a quarter of a second in a row (test_answer_x2, case 8) */
         if (d->state == X2D_DATA && d->up.rx_ready && d->up.rx.mse > d->up.mse_limit) {
-            if (++d->deaf > X2D_DEAF_S * d->sym_rate) { d->deaf = 0; rt_begin(d, 1, WHY_RX_ERRORS); }
+            if (++d->deaf > X2D_DEAF_S * d->sym_rate) {
+                d->deaf = 0;
+                supnote(&d->note, SUPR_X2_DEAF, SUPA_RETRAIN, CEV_OF(WHY_RX_ERRORS), 0);
+                rt_begin(d, 1, WHY_RX_ERRORS);
+            }
         } else {
             d->deaf = 0;
         }

@@ -328,6 +328,9 @@ static void rc_clear(hst_t *h)
 static void ask(answer_t *a, int order, int why)
 {
     hst_t *h = &a->u.hst;
+    int up = (order & 0xF0) == 0x30, r = order & 15;
+    supnote(&h->note, SUPR_HST_ASK, up ? SUPA_RATE_UP : r < h->code ? SUPA_RATE_DOWN : SUPA_RETRAIN,
+            up ? CEV_RATE_UP : CEV_OF(why), r * 2400);
     h->ask_why = why;
     h->link.ln_req = order;
     h->rc = HST_RC_ASK; h->rc_order = order; h->rct = 0; h->rc_left = 0; h->rc_counted = 0;

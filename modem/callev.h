@@ -24,6 +24,8 @@
 #define CEV_FAR   (WHY_FAR + 1)
 #define CEV_HOST  (WHY_RX_LOST + 2)
 #define CEV_FRAMES (CEV_HOST + 1)
+#define CEV_B1     (CEV_FRAMES + 1)     /* (0.9.0) decision records only: a B1 undecodable */
+#define CEV_RATE_UP (CEV_FRAMES + 2)    /* ... room for a higher rate */
 #define CEV_OF(why) ((why) >= WHY_FAR && (why) <= WHY_RX_LOST ? (why) + 1 : \
                      (why) == WHY_RX_FRAMES ? CEV_FRAMES : WHY_OURS + 1)
 

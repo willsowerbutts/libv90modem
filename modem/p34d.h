@@ -24,6 +24,7 @@
 #include "ecdly.h"
 #include "tonedet.h"
 #include "callev.h"
+#include "supnote.h"
 #include "v34up.h"
 #include "../v90/v90_tx.h"
 #include "../v34/v34.h"
@@ -229,6 +230,7 @@ typedef struct {
     uint8_t    slip_on;
     uint8_t    byp_used, host_used; /* v34up_budget: P34_BYP_*, P34_HOST_* (0.8.0 follow-up) */
     uint32_t   byp_at, host_at;
+    supnote_t  note;                /* the decision taken last (the supervisor's records) */
 } p34d_t;
 
 /* Returns 0, or -1 if the configuration cannot work (state is P34_FAILED). */

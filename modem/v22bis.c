@@ -230,7 +230,7 @@ int16_t v22m_tick(v22bis_t *m, int16_t in)
             m->rx.mse_long = 0;
             go(m, V22S_DATA);
         }
-        else if (m->t112 > MS(RT_SYNC_MS)) retrain_send(m, 0);
+        else if (m->t112 > MS(RT_SYNC_MS)) { supnote(&m->note, SUPR_V22_NO_SYNC, SUPA_RETRAIN, 2, 0); retrain_send(m, 0); }
         break;
 
     case V22S_RT_WAIT:
@@ -239,7 +239,9 @@ int16_t v22m_tick(v22bis_t *m, int16_t in)
             go(m, V22S_S1_RX);
             break;
         }
-        if (m->t >= MS(100 + RT_ANSWER_MS)) retrain_send(m, 0);     /* not answered: once more */
+        if (m->t >= MS(100 + RT_ANSWER_MS)) {       /* not answered: once more */
+            supnote(&m->note, SUPR_V22_NO_ANSWER, SUPA_RETRAIN, 2, 0); retrain_send(m, 0);
+        }
         break;
 
     case V22S_UP_1200:
@@ -255,7 +257,7 @@ int16_t v22m_tick(v22bis_t *m, int16_t in)
         if (m->bitrate != 2400) break;           /* 6.4 is for 2400 bit/s operation */
         if (v22rx_s1_certain(&m->rx)) retrain_heard(m);
         else if (m->t > MS(LOSS_HOLD_MS) && m->rx.carrier && m->rx.mse_long > LOSS_MSE) {
-            if (++m->seen >= MS(LOSS_MS)) { m->rt_lost++; retrain_send(m, 1); }
+            if (++m->seen >= MS(LOSS_MS)) { m->rt_lost++; supnote(&m->note, SUPR_V22_LOST, SUPA_RETRAIN, 4, 0); retrain_send(m, 1); }
         }
         else m->seen = 0;
         break;

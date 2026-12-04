@@ -34,6 +34,57 @@ PCM upstream and the V.90 / V.92 caller none; none before data mode; a
 smaller size's prefix, a larger one's rest zeroed.
 Simulation and own answerer only.
 
+### Added, either role: the decision records (the link supervisor's stage 1)
+
+`v90m_get_decision` and `V90M_EV_DECISION` (#24): every decision the
+modem takes about the line, recorded with the rule that fired (one of 35,
+`v90m_rule`: the V.34 error watch's resync, its bypasses and drop,
+the B1 rules, the frame watch, the host's slip report taken or refused,
+the up-step and its refusal, the far end's restore; the V.90 / V.92
+caller's watch; V.32bis's policy; x2's server; V.22bis's and HST's
+retrains), what it did (`v90m_action`), why (`v90m_cause`, with
+`V90M_CAUSE_B1` and `V90M_CAUSE_RATE_UP` appended for records only), the
+rates, and the line as measured then: the supervisor's measurements (the
+SNR, its mean, the margin, fit, step, the call's best, level, the run of
+time under the best, the last hole, and `V90M_EVID_*` evidence). The
+0.8.x logs said "too many receive errors"; a record says "resync,
+reneg_same (rx_errors), margin -3.1 dB, step 8.2 dB, evidence step".
+Each engine keeps a note of its last decision (8 octets) that the API
+reads at the end of each block; four records are kept (`seq` shows a gap),
+and the event, when asked for, comes at the end of the block the decision
+came in, one a record.
+`v90m_link_report`: the host's V.42 or MNP counters (peer busy, I frames
+sent and again, REJs, bad frames, T401), copied into each record; the
+modem acts on none of it. `v90m-replay` reports its endpoint's and prints
+a "decision" line a record. Nothing the modem sends changes; the 8 real
+call fixtures' traces are unchanged (none reaches a decision).
+`test_decision`: a V.34 call whose noise rises 20 dB (resync; the step its
+B1 brings, 31200 to 16800; the up-step when it falls again), V.32bis's
+drop and raise; one event a record with the option, none without it (the
+records the same); the option taken in `.options` and refused in
+`.modulations`; the link counts, the four kept and the gap, a smaller
+size's prefix.
+
+- The event only with `V90M_OPT_DECISION_EVENTS` (0x2000, in
+  `v90m_cfg.options` only: the first option below bit 16, which in
+  `.modulations` are the modulations', so there it is `V90M_EINVAL`), as
+  0.8.0's `V90M_EV_NEGOTIATION` is with its option: a host that does not ask
+  never meets it. Without it, poll `v90m_get_decision` once a block. The
+  switches over `v90m_event` in `test_answer_hst` and the k56 and x2 peers'
+  bridges name it.
+- ABI: `v90m_event` and `v90m_cause` appended to; new `v90m_decision`
+  (versioned by size), `v90m_link_counts` (ending in a `reserved0`, so that
+  nothing appended later lands in padding), `v90m_action`, `v90m_rule`
+  (`V90M_RULE_*`, appended to only).
+- Cost: the API's check of the engine's note at the end of each block,
+  3100 ARM instructions a second; with the measurements 0.18 % of V.90's
+  data mode through the API on ARMv5 (`rig/bench_api`, +57800 of
+  32268780).
+- Memory: `v90m_mem_size()` grows by 432 more octets (x86-64 107184, 32-bit
+  ARM 106872: with the measurements 616 over 0.8.2), within
+  `V90M_MEM_SIZE`. `test_api`'s promise of a modem 12000 octets smaller
+  than 0.5.0's is 11500 from 0.9.0.
+
 ### Added, either role: the supervisor's measurements, every 10 ms (the link supervisor's stage 1)
 
 `modem/sup.c` (internal, #24): every 10 ms while connected, what the

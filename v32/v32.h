@@ -7,6 +7,7 @@
 #ifndef V90D_V32_H
 #define V90D_V32_H
 #include <stdint.h>
+#include "../modem/supnote.h"
 
 /* data signalling rates: index 0..4, 2 + index bits per symbol */
 #define V32_NRATES   5
@@ -478,6 +479,7 @@ typedef struct {
     /* timing record for tests: symbols sent in each state the last time through */
     uint32_t  seg_len[V32S_NSTATES];
     int       rt_why;          /* the last retrain begun: V32_WHY_* below */
+    supnote_t note;            /* the policy's last action (the supervisor's records) */
 } v32_t;
 
 /* answer mode (6.2): AC first */

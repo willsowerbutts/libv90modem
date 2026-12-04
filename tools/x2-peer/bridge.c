@@ -260,6 +260,7 @@ static void on_event(void *u, v90m_event ev)
         break;
     }
     case V90M_EV_NEGOTIATION:                           /* not asked for here */
+    case V90M_EV_DECISION:                              /* (0.9.0) read by no one here */
         break;
     }
     fflush(stdout);

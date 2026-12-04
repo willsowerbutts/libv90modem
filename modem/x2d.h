@@ -62,6 +62,7 @@
 #include "x2tx.h"
 #include "tonedet.h"
 #include "x2rt.h"
+#include "supnote.h"
 
 typedef int  (*x2d_getbit_fn)(void *user);
 typedef void (*x2d_putbit_fn)(void *user, int bit);
@@ -176,6 +177,7 @@ typedef struct {
     int        stop_stage;          /* ... where the call stopped (X2D_ENDED), X2D_STAGE_NONE before */
     int        asked_index;         /* the latest MP's rate index taken, 0 none */
     int        cap_ignored;         /* MPs taken that asked above cfg.max_down_rate */
+    supnote_t  note;                /* the decision taken last (the supervisor's records) */
 } x2d_t;
 
 /* Returns 0, or -1 (state X2D_ENDED, X2D_ERR_CFG) */

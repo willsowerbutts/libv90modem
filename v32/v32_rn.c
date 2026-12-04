@@ -244,6 +244,13 @@ void v32rn_watch(v32_t *m)
     m->pol_ev = V32_PEV_NONE;
     a = m->policy ? m->policy(m->policy_ctx, &x) : v32_policy_default(&m->pol, &x);
     why = a.why == V32_WHY_RX_ERRORS ? V32_WHY_RX_ERRORS : V32_WHY_OURS;
+    /* (the cause: callev.h's CEV_OF(why), why + 1 for these two; up a raise's) */
+    if (a.op == V32_ACT_RENEG)
+        supnote(&m->note, a.rate > m->rate ? SUPR_V32_UP : SUPR_V32_DROP, a.rate > m->rate ? SUPA_RATE_UP
+                : a.rate == m->rate ? SUPA_RENEG_SAME : SUPA_RATE_DOWN, a.rate > m->rate ? 8 : why + 1,
+                a.rate >= 0 && a.rate < V32_NRATES ? V32_BITRATE(a.rate) : 0);
+    else if (a.op == V32_ACT_RETRAIN) supnote(&m->note, SUPR_V32_RETRAIN, SUPA_RETRAIN, why + 1, 0);
+    else if (a.op == V32_ACT_GIVE_UP) supnote(&m->note, SUPR_V32_GIVE_UP, SUPA_GIVE_UP, why + 1, 0);
     switch (a.op) {
     case V32_ACT_RENEG:
         /* not begun: the policy hears of it at its next call */

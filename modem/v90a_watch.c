@@ -54,16 +54,23 @@ void v90a__line_watch(v90a_t *a)
     if (a->deg_frames >= DEG_FRAMES || a->col_frames >= COL_FRAMES) {
         /* the line's level moved by 3 dB: the DIL's levels no longer hold */
         int moved = p > 2 * a->mse_ref || 2 * p < a->mse_ref;
+        int rule = a->col_frames ? SUPR_V90A_COLLAPSE : moved ? SUPR_V90A_LEVEL : SUPR_V90A_REGRACE;
         a->deg_frames = 0;
         a->auto_down = 1;
         if (moved || a->col_frames || a->since_auto < AUTO_GRACE) {
-            if (a->rt_recent < V90A_MAX_RETRAINS) a->rt_due = 1;
-            else { a->clear_err = V90A_ERR_RETRAINS; (void)v90a_cleardown(a); }
-        } else (void)v90a__renegotiate(a, 2);                         /* only the noise rose: CP for it */
+            if (a->rt_recent < V90A_MAX_RETRAINS) { supnote(&a->note, rule, SUPA_RETRAIN, CEV_OF(WHY_RX_ERRORS), 0); a->rt_due = 1; }
+            else {
+                supnote(&a->note, SUPR_V90A_SPENT, SUPA_GIVE_UP, CEV_OF(WHY_RX_ERRORS), 0);
+                a->clear_err = V90A_ERR_RETRAINS; (void)v90a_cleardown(a);
+            }
+        } else {
+            supnote(&a->note, SUPR_V90A_NOISE, SUPA_RATE_DOWN, CEV_OF(WHY_RX_ERRORS), 0);
+            (void)v90a__renegotiate(a, 2);                          /* only the noise rose: CP for it */
+        }
     } else if (a->good_frames >= UP_FRAMES && a->auto_down && a->since_auto >= AUTO_GRACE && a->down_rate < a->best_rate
                && (a->cfg.max_rx_bps <= 0 || a->down_rate < a->cfg.max_rx_bps)) {
         /* what brought the rate down has gone again: once more, up */
-        if (v90a__renegotiate(a, 3) == 0) a->auto_down = 0;
+        if (v90a__renegotiate(a, 3) == 0) { a->auto_down = 0; supnote(&a->note, SUPR_V90A_UP, SUPA_RATE_UP, CEV_RATE_UP, 0); }
     }
 }
 
@@ -114,6 +121,7 @@ void v90a__begin_retrain(v90a_t *a, int ours)
     int32_t rt_clock = a->rt_clock;
     int retrains = a->retrains, ro = a->retrains_ours, rr = a->rt_recent, renegs = a->renegs, max0 = a->max_rx0;
     int best = a->best_rate, adown = a->auto_down;
+    supnote_t note = a->note;
     if (rr >= V90A_MAX_RETRAINS) {
         a->rt_due = 0;
         a->state = V90A_P2;             /* (so that v90a__end() asks for nothing more) */
@@ -126,5 +134,6 @@ void v90a__begin_retrain(v90a_t *a, int ours)
     a->retrains = retrains + 1; a->retrains_ours = ro + (ours != 0); a->rt_recent = rr + 1;
     a->rt_why = ours;
     a->renegs = renegs; a->best_rate = best; a->auto_down = adown;
+    a->note = note;
     a->state = V90A_RETRAIN; a->t = 0;
 }

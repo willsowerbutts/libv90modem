@@ -506,6 +506,25 @@ static long load_recording(const char *path, uint8_t **buf)
     return rec_read("v90m-replay", path, *buf, (size_t)size);
 }
 
+/* the link supervisor's decision records (0.9.0, stage 1): one line each */
+static void db(char *b, size_t n, int v) { if (v == V90M_NA) snprintf(b, n, "-"); else snprintf(b, n, "%.1f", v / 10.0); }
+static void print_decisions(v90m_t *m, long i)
+{
+    v90m_decision d;
+    while (v90m_get_decision(m, &d, sizeof d) > 0) {
+        char snr[16], avg[16], mg[16], st[16], bs[16], lv[16];
+        db(snr, sizeof snr, d.snr_db10); db(avg, sizeof avg, d.avg_db10); db(mg, sizeof mg, d.margin_db10);
+        db(st, sizeof st, d.step_db10); db(bs, sizeof bs, d.best_db10); db(lv, sizeof lv, d.level_db10);
+        printf("%7.3f s    decision %u: %s, %s (%s); rx %d -> %d, tx %d; SNR %s mean %s margin %s fit %d step %s best %s level %s,"
+               " below best %d s, hole %d ms ago; evidence %03x", i / 8000.0, (unsigned)d.seq, v90m_rule_name(d.rule),
+               v90m_action_name(d.action), v90m_cause_name(d.cause), d.rx_bps, d.rx_bps_to, d.tx_bps, snr, avg, mg,
+               d.fit_bps == V90M_NA ? -1 : d.fit_bps, st, bs, lv, d.below_best_s, d.since_hole_ms, d.evid);
+        if (d.link.size) printf("; link I %u again %u REJ %u/%u bad %u T401 %u%s", d.link.i_sent, d.link.i_again,
+                                d.link.rej_sent, d.link.rej_got, d.link.bad, d.link.t401, d.link.peer_busy ? " busy" : "");
+        printf("\n");
+    }
+}
+
 int main(int argc, char **argv)
 {
     uint8_t *file = NULL;           /* the recording, malloc'd to its size (REC_MAX at most) */
@@ -644,6 +663,18 @@ int main(int argc, char **argv)
             if (opt_xid && opt_frames) xid_watch(a, i);
         }
         if (ec_on && i % 8 == 0) v90m_ec_tick(ec, 1);
+        if (ec_on && i % 80 == 0) {
+            /* (the host's part: its V.42 counters, for the decision records) */
+            v90m_ec_status es; v90m_link_counts lc;
+            v90m_ec_get_status(ec, &es);
+            memset(&lc, 0, sizeof lc);
+            lc.size = sizeof lc; lc.peer_busy = es.peer_busy;
+            lc.i_sent = (unsigned)es.tx_i; lc.i_again = (unsigned)es.tx_i_retx;
+            lc.rej_sent = (unsigned)es.tx_rej; lc.rej_got = (unsigned)es.rx_rej;
+            lc.bad = (unsigned)es.rx_frames_bad; lc.t401 = (unsigned)es.t401_expiries;
+            v90m_link_report(m, &lc);
+        }
+        print_decisions(m, i);
         {
             int s = ec_on ? v90m_ec_state(ec) : -1;
             if (s != lv || a->retrains != lr) {

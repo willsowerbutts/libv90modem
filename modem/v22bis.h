@@ -5,6 +5,7 @@
 #define V90D_MODEM_V22BIS_H
 #include <stdint.h>
 #include "scramble.h"
+#include "supnote.h"
 
 #define V22_FC_LOW  1200
 #define V22_FC_HIGH 2400
@@ -171,6 +172,7 @@ typedef struct {
     int       rt_lost;      /* of those we started, how many because equalisation was lost */
     int       s1_snr;       /* answerer: v22rx_s1_snr() of the caller's S1 at start-up */
     int       low_snr_1200; /* answerer: chose 1200 bit/s because of it */
+    supnote_t note;         /* the retrain begun last of its own (the supervisor's records) */
 } v22bis_t;
 
 void    v22m_init(v22bis_t *m, v22_role role, int allow2400, int level,

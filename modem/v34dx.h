@@ -28,6 +28,7 @@
 #include "ecdly.h"
 #include "tonedet.h"
 #include "callev.h"
+#include "supnote.h"
 #include "v34up.h"
 #include "v34mod.h"
 #include "v34mp.h"
@@ -252,6 +253,7 @@ typedef struct {
     uint32_t    slip_at;            /* the host's slip report (DX_SLIP_ON): from this sample of our clock */
     uint32_t    byp_at, host_at;    /* v34up_budget's clocks: DX_BYP_*, DX_HOST_* (0.8.0 follow-up) */
     uint8_t     byp_used, host_used;
+    supnote_t   note;               /* the decision taken last (the supervisor's records) */
 } v34dx_t;
 
 /* Returns 0, or -1 (state DX_FAILED, DX_ERR_CFG). */

@@ -324,6 +324,7 @@ static void our_event(void *u, v90m_event ev)
     case V90M_EV_DATA_MOVING: if (!o->raw) v90m_ec_line_restored(o->ec); break;
     case V90M_EV_ENDED: o->end_ms = now_ms; o->end = st.end; break;
     case V90M_EV_NEGOTIATION: break;                    /* not asked for here */
+    case V90M_EV_DECISION: break;                       /* (0.9.0) read by no one here */
     }
 }
 

@@ -68,6 +68,7 @@
 #include <stdint.h>
 #include "seqhunt.h"
 #include "callev.h"
+#include "supnote.h"
 #include "p2call.h"
 #include "v90arx.h"
 #include "v90adec.h"
@@ -287,6 +288,8 @@ typedef struct {
     uint8_t    slip_due;            /* 1 while it waits */
     uint8_t    ec_moved;            /* a slip moved the canceller's delay (ec_want holds where to) */
     int32_t    ec_want;             /* the delay as slips moved it, unclamped (v90a.c, ec_clamp) */
+    supnote_t  note;                /* the decision taken last (the supervisor's records; kept
+                                       through a retrain's v90a_init) */
 } v90a_t;
 
 void    v90a_init(v90a_t *a, const v90a_cfg *cfg);

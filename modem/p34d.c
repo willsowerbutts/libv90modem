@@ -366,8 +366,9 @@ static int32_t data_snr(const p34d_t *p, int32_t snr2)
  * renegotiate with a lower ceiling in MP (9.6.1.1), or retrain when there
  * is nothing lower. */
 /* one_step: when the measure leaves nothing, a step down (as v34dx's) */
-static void rate_down(p34d_t *p, int one_step)
+static void rate_down(p34d_t *p, int one_step, int rule)
 {
+    int cause = rule == SUPR_DROP ? CEV_OF(WHY_RX_ERRORS) : CEV_B1;
     int32_t snr = v34up_snr_db10(v34up_mse_mean(&p->up)) - Q_MARGIN_DB10;    /* (its mean: 0.8.0 F20) */
     int drn = v34up_rate_n(snr, p->cfg.sym_rate), now = p->up_rate / 2400;
 #ifdef P34D_XID_TRACE
@@ -375,7 +376,8 @@ static void rate_down(p34d_t *p, int one_step)
 #endif
     if (drn >= now) drn = now - 1;
     if (one_step && drn < 2) drn = (now < p->mp.max_rate ? now : p->mp.max_rate) - 1;   /* (as v34dx's) */
-    if (drn < 2) { retrain(p, WHY_RX_ERRORS); return; }
+    if (drn < 2) { supnote(&p->note, rule, SUPA_RETRAIN, cause, 0); retrain(p, WHY_RX_ERRORS); return; }
+    supnote(&p->note, rule, SUPA_RATE_DOWN, cause, drn * 2400);
     /* an up-step of ours that a drop followed within the grace: wait twice
      * as long before the next (60 s at most; t_rate: the up-step's) */
     if ((p->up_flags & P34_UP_LAST) && !grace_run(p))
@@ -436,10 +438,13 @@ static int rs_slip(const p34d_t *p)
 static void resync_rule(p34d_t *p, int32_t inrow)
 {
     unsigned run, byp, bypl; int relapse;
-    if (!rs_worse(p, &run, &byp, &bypl, &relapse)) rs_go(p, run, bypl);
-    else if (rs_slip(p) && rs_bypass(p, byp)) rs_go(p, run, byp + 1);
-    else if (!rs_slip(p) && inrow >= V34UP_BAD_SYMS / 2 && bypl < P34_RS_RUN) rs_go(p, run, bypl + 1);   /* (F19's rule) */
-    else { p->slip_on = 0; rate_down(p, 0); }
+    int rx = CEV_OF(WHY_RX_ERRORS);
+    if (!rs_worse(p, &run, &byp, &bypl, &relapse)) { supnote(&p->note, SUPR_RESYNC, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, bypl); }
+    else if (rs_slip(p) && rs_bypass(p, byp)) { supnote(&p->note, SUPR_RESYNC_BYPASS, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, byp + 1); }
+    else if (!rs_slip(p) && inrow >= V34UP_BAD_SYMS / 2 && bypl < P34_RS_RUN) {
+        supnote(&p->note, SUPR_RESYNC_F19, SUPA_RENEG_SAME, rx, 0); rs_go(p, run, bypl + 1);    /* (F19's rule) */
+    }
+    else { p->slip_on = 0; rate_down(p, 0, SUPR_DROP); }
 }
 
 /* the host's slip report (p34d_slip) on each data symbol: as v34dx's
@@ -454,9 +459,13 @@ static void rs_tick(p34d_t *p)
     if (rs_slip(p)) {
         unsigned run, byp, bypl; int relapse, worse = rs_worse(p, &run, &byp, &bypl, &relapse);
         p->slip_on = 0;
-        if (relapse || !v34up_budget(p->now, &p->host_at, &p->host_used, (uint32_t)MS(P34_HOST_EVERY_MS), P34_HOST_BURST)) return;
-        if (!worse) rs_go(p, run, bypl);
-        else if (rs_bypass(p, byp)) rs_go(p, run, byp + 1);
+        if (relapse || !v34up_budget(p->now, &p->host_at, &p->host_used, (uint32_t)MS(P34_HOST_EVERY_MS), P34_HOST_BURST)) {
+            supnote(&p->note, SUPR_HOST_SLIP_REFUSED, SUPA_NONE, CEV_FRAMES, 0);
+            return;
+        }
+        if (!worse) { supnote(&p->note, SUPR_HOST_SLIP, SUPA_RENEG_SAME, CEV_FRAMES, 0); rs_go(p, run, bypl); }
+        else if (rs_bypass(p, byp)) { supnote(&p->note, SUPR_HOST_SLIP_BYPASS, SUPA_RENEG_SAME, CEV_FRAMES, 0); rs_go(p, run, byp + 1); }
+        else supnote(&p->note, SUPR_HOST_SLIP_REFUSED, SUPA_NONE, CEV_FRAMES, 0);
     } else if (d > MS(P34_SLIP_WAIT_MS + P34_SLIP_HOST_MS)) p->slip_on = 0;
 }
 
@@ -491,6 +500,7 @@ static void up_watch(p34d_t *p)
     p->up_good = 0;
     p->mp.max_rate = (uint8_t)(n > from ? from : n);
     p->up_flags = (uint8_t)((from << 4) | P34_UP_DROPPED | P34_UP_LAST);
+    supnote(&p->note, SUPR_UP_STEP, SUPA_RATE_UP, CEV_RATE_UP, p->mp.max_rate * 2400);
     rate_moved(p);
     start_rd(p);
 }
@@ -516,6 +526,7 @@ static void reneg_limit(p34d_t *p)
         if ((p->up_flags & P34_UP_LAST) && drn <= p->up_rate / 2400) {
             p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
             p->up_flags = (uint8_t)(p->up_flags & ~P34_UP_LAST);
+            supnote(&p->note, SUPR_UP_REFUSED, SUPA_NONE, CEV_RATE_UP, 0);
         }
         p->mp.max_rate = (uint8_t)drn;
     }
@@ -542,6 +553,7 @@ static void s_heard(p34d_t *p)
     if (p->state == P34_DATA && (p->up_flags & P34_UP_DROPPED) && (p->up_flags >> 4) > p->mp.max_rate) {
         p->mp.max_rate = (uint8_t)(p->up_flags >> 4);
         p->up_flags |= P34_UP_LAST; rate_moved(p);
+        supnote(&p->note, SUPR_FAR_RESTORE, SUPA_RATE_UP, CEV_FAR, p->mp.max_rate * 2400);
     }
     if (p->state == P34_DATA) enter(p, P34_RENEG_S);
 }
@@ -605,23 +617,25 @@ static void rx_symbol(p34d_t *p)
              * retrain, as before, was the far more fragile answer on a slipping
              * bearer: 0.8.0 line E with PR #22) */
             if (p->in_reneg && !(p->stop_note & P34_NOTE_FAR) && (!(p->up_flags & P34_UP_LAST) || (p->up_flags & P34_RN_FRAMES) || (p->up_flags2 & P34_RESYNC))) {
-                p->in_reneg = 0; p->up_flags2 = 0; rate_down(p, 1); p->up_flags |= P34_HOLD; v34up_hold(&p->up);
+                p->in_reneg = 0; p->up_flags2 = 0; rate_down(p, 1, SUPR_B1_OURS_STEP); p->up_flags |= P34_HOLD; v34up_hold(&p->up);
             }
-            else if (p->in_reneg) retrain(p, WHY_RX_ERRORS);    /* (the caller's, or our up-step's) */
-            else fail(p, P34_ERR_B1);
+            else if (p->in_reneg) {     /* (the caller's, or our up-step's) */
+                supnote(&p->note, SUPR_B1_FAR_RETRAIN, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
+            }
+            else { supnote(&p->note, SUPR_B1_FAIL, SUPA_GIVE_UP, CEV_B1, 0); fail(p, P34_ERR_B1); }
             break;
-        case V34UP_DEAD:   retrain(p, WHY_RX_LOST); break;
+        case V34UP_DEAD:   supnote(&p->note, SUPR_DEAD, SUPA_RETRAIN, CEV_OF(WHY_RX_LOST), 0); retrain(p, WHY_RX_LOST); break;
         /* the error watch: first our Rd at the same ceiling, as for the
          * frames (a slip of the bearer gives this error a second or so
          * before the frame watch can tell, if it ever does); the drop when
          * that did not help (as v34dx; 0.8.0 review C1) */
         case V34UP_SLOW:
-            if (v34_rx_frames_suspect(&p->up.vrx)) frames_reneg(p, 0);
+            if (v34_rx_frames_suspect(&p->up.vrx)) { supnote(&p->note, SUPR_SLOW_FRAMES, SUPA_RENEG_SAME, CEV_FRAMES, 0); frames_reneg(p, 0); }
             else resync_rule(p, inrow);
             break;
-        case V34UP_LOST:   fail(p, P34_ERR_CARRIER); break;
+        case V34UP_LOST:   supnote(&p->note, SUPR_LOST, SUPA_GIVE_UP, CEV_OF(WHY_RX_LOST), 0); fail(p, P34_ERR_CARRIER); break;
         /* out of step with the caller's frames (0.7.7's watch) */
-        case V34UP_FRAMES: frames_reneg(p, 0); break;
+        case V34UP_FRAMES: supnote(&p->note, SUPR_FRAMES, SUPA_RENEG_SAME, CEV_FRAMES, 0); frames_reneg(p, 0); break;
         /* nothing wrong: is the line good again for more? (0.8.0) */
         case V34UP_NONE:
             rs_tick(p);

@@ -1,0 +1,14 @@
+edges
+  V90M_OPT_DECISION_EVENTS taken in .options, V90M_EINVAL in .modulations
+  five unread: the four newest kept (seq 2 to 5), each with the link counts reported before it: yes
+  a size cut before link: the prefix, the rest untouched: yes
+v34
+  1 at 25.97 s: resync, reneg_same (rx_errors); rx 31200 -> 0; snr 278 avg 284 margin -31 step 82 best 370 evid 001; link none 0
+  2 at 25.97 s: b1_ours_step, rate_down (b1); rx 31200 -> 16800; snr 277 avg 284 margin -31 step 0 best 370 evid 200; link none 0
+  3 at 44.18 s: up_step, rate_up (rate_up); rx 16800 -> 31200; snr 366 avg 366 margin 177 step 0 best 370 evid 000; link none 0
+  3 records, 3 events (V90M_OPT_DECISION_EVENTS on)
+v32bis
+  1 at 27.08 s: v32_drop, rate_down (rx_errors); rx 14400 -> 9600; snr 205 avg 206 margin -23 step -7 best 522 evid 000; link none 0
+  2 at 97.08 s: v32_up, rate_up (rate_up); rx 9600 -> 14400; snr 521 avg 521 margin 362 step 0 best 522 evid 000; link none 0
+  2 records, 0 events (V90M_OPT_DECISION_EVENTS off)
+decision: 56 checks, 0 failures

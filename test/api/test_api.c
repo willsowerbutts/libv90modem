@@ -212,20 +212,22 @@ static void test_cfg(void)
     {
         /* pinned: what v90d sizes its buffers by. The answerer's state sets
          * it (K56flex's lives in its union); the caller's engines share
-         * memory since 0.6.0, at least 12000 octets less than 0.5.0's.
+         * memory since 0.6.0, at least 12000 octets less than 0.5.0's until
+         * 0.9.0, whose link supervisor (#23 stage 1: its measurements and
+         * decision records, 616) leaves 11500 at least.
          * Pinned on x86-64 and 32-bit ARM only; elsewhere both checks hold
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 106752, was = 118824;      /* (0.9.0: the supervisor's measurements, 184) */
+        size_t expect = 107184, was = 118824;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf */
-        size_t expect = 106440, was = 118512;
+        size_t expect = 106872, was = 118512;
 #else
-        size_t expect = v90m_mem_size(), was = expect + 12000;
+        size_t expect = v90m_mem_size(), was = expect + 11500;
 #endif
         CHECK_EQ_I((int)v90m_mem_size(), (int)expect);   /* (prints the size on a mismatch) */
-        CHECK(v90m_mem_size() <= was - 12000);
+        CHECK(v90m_mem_size() <= was - 11500);
     }
     /* the public structs whose size the header promises to keep (API-T1),
      * pinned by the widths of their types, not by the CPU: v90m_cfg holds

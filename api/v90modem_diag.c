@@ -149,7 +149,8 @@ const char *v90m_stage_name(v90m_stage s)
     return (unsigned)s < sizeof stage_names / sizeof stage_names[0] ? stage_names[s] : "?";
 }
 
-static const char *const cause_names[] = { "none", "far", "ours", "rx_errors", "rx_lost", "host", "rx_frames" };
+static const char *const cause_names[] = { "none", "far", "ours", "rx_errors", "rx_lost", "host", "rx_frames",
+                                            "b1", "rate_up" };
 typedef char dg_cause_rows[sizeof cause_names / sizeof cause_names[0] == (unsigned)DG_LAST_CAUSE + 1 ? 1 : -1];
 
 const char *v90m_cause_name(v90m_cause c)

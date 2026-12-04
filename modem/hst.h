@@ -946,6 +946,7 @@ typedef struct {
     int32_t       xid;                /* this call came from V.22bis through the XID */
     int32_t       xs;                 /* HST_XS_*: the switch's step, NONE once the back lane is locked */
     int32_t       xt;                 /* samples in that step */
+    supnote_t     note;               /* the change asked for last (the supervisor's records) */
 } hst_t;
 
 #endif
