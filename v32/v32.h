@@ -499,6 +499,12 @@ int     v32_retrain(v32_t *m);
  * already under way, the peer is V.32 (B4 or B8 clear in its rate signal),
  * or no enabled rate is at or below `rate`. */
 int     v32_renegotiate(v32_t *m, int rate);
+/* The receiver's error mse (v32rx_t.mse's units) as an SNR at the rate in
+ * force, 0.1 dB, 0..600; and as a margin, 0.1 dB from mse up to where that
+ * rate is given up (v32_meas.margin_db10's measure). Rate in force only:
+ * -1 / 0 before one is */
+int     v32_snr_db10(const v32_t *m, int32_t mse);
+int     v32_margin_db10(const v32_t *m, int32_t mse);
 /* the policy asked every 10 ms of data mode (see v32_meas); NULL: the
  * default's again. Set at any time; the default's state stays in v32_t.pol */
 void    v32_set_policy(v32_t *m, v32_policy_fn fn, void *ctx);

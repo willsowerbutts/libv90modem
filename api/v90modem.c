@@ -85,6 +85,7 @@ struct v90m {
         uint32_t gap_len;       /* LINE_GAP_TAIL after, in the modem's count (ev.now); 0: none */
         v90m_line_events n;     /* the reports taken */
     } line;
+    sup_t    sup;               /* the link supervisor's measurements (0.9.0, #23 stage 1) */
     union { answer_t a; orig_t o; } u;     /* by cfg.role */
 };
 
@@ -222,6 +223,7 @@ static void setup(v90m_t *m, const v90m_cfg *cfg_in)
     m->owned = owned;
     m->cfg = *cfg;
     m->last_snr = m->last_rtd = -1;
+    sup_init(&m->sup);
     if (ORIGINATING(m)) {
         orig_cfg oc;
         memset(&oc, 0, sizeof oc);
@@ -407,6 +409,42 @@ static void keep_measures(v90m_t *m, int orig)
     if (v >= 0) m->last_rtd = v;
 }
 
+/* the link supervisor's measurements (stage 1): while connected, at the
+ * end of a block once SUP_TICK samples or more have passed since the last
+ * (n of them), the receiver of the modulation in force and the rungs its
+ * engine has (none for K56flex, which follows its client). Once a block,
+ * not once a sample: a host's block of 80 is every 10 ms */
+#define RUNGS_V34 (SUP_RUNG_RENEG_SAME | SUP_RUNG_RATE_DOWN | SUP_RUNG_RETRAIN | SUP_RUNG_RATE_UP | SUP_RUNG_GIVE_UP)
+static void sup_measure(v90m_t *m, int orig, int moving, uint32_t n)
+{
+    sup_meas_t r;
+    int v;
+    sup_raw_clear(&r);
+    r.phase = moving ? SUP_PH_DATA : retraining_of(m, orig) ? SUP_PH_RETRAIN : SUP_PH_RENEG;
+    r.tx_bps = tx_of(m, orig); r.rx_bps = rx_of(m, orig);
+    if (orig) {
+        const orig_t *o = &m->u.o;
+        switch (o->phase) {
+        case ORIG_V34: sup_from_v34up(&r, &o->e.v34.dx.up, o->e.v34.dx.cfg.sym_rate); r.rungs = RUNGS_V34; break;
+        case ORIG_V90: sup_from_v90a(&r, &o->e.v90); r.rungs = RUNGS_V34; break;
+        case ORIG_V32: sup_from_v32(&r, &o->e.leg.v32); r.rungs = RUNGS_V34; break;
+        default: break;
+        }
+    } else {
+        const answer_t *a = &m->u.a;
+        switch (a->phase) {
+        case ANS_V34: sup_from_v34up(&r, &a->v34.dx.up, a->v34.dx.cfg.sym_rate); r.rungs = RUNGS_V34; break;
+        case ANS_V90: sup_from_v34up(&r, &a->p34.up, a->p34.cfg.sym_rate); r.rungs = RUNGS_V34; break;
+        case ANS_X2:  sup_from_v34up(&r, &a->u.x2.up, a->u.x2.sym_rate); r.rungs = SUP_RUNG_RETRAIN | SUP_RUNG_GIVE_UP; break;
+        case ANS_K56: sup_from_v34up(&r, &a->u.k56.up, K56D_SYM_RATE); break;
+        case ANS_V32: sup_from_v32(&r, &a->u.v32); r.rungs = RUNGS_V34; break;
+        default: break;
+        }
+    }
+    if (r.snr_db10 == SUP_NA && (v = snr_of(m, orig)) >= 0) r.snr_db10 = (int16_t)v;
+    sup_tick(&m->sup, &r, n, m->line.n.gaps_host, m->line.n.slips_host + m->line.n.hints);
+}
+
 /* the diagnostics after a sample that did not end the call */
 static uint8_t iphase_of(const v90m_t *m, int orig) { return (uint8_t)(orig ? m->u.o.phase : m->u.a.phase); }
 static void diag_track(v90m_t *m, int orig)
@@ -511,7 +549,13 @@ static void after_orig(v90m_t *m) { after(m, 1); }
 static int block_end(v90m_t *m, size_t i, size_t n, uint8_t *tx8, int16_t *tx16)
 {
     m->busy = 0;
-    if (!m->dead) return V90M_OK;
+    if (!m->dead) {
+        if (m->was_connected && !m->was_ended && (m->sup.due += (uint32_t)i) >= SUP_TICK) {
+            sup_measure(m, ORIGINATING(m), m->was_moving, m->sup.due);
+            m->sup.due = 0;
+        }
+        return V90M_OK;
+    }
     if (tx8) { if (n > i + 1) memset(tx8 + i + 1, m->cfg.alaw ? 0xD5 : 0xFF, n - i - 1); }
     else for (i++; i < n; i++) tx16[i] = 0;
     if (m->owned) free(m);
@@ -985,6 +1029,7 @@ void v90m_get_qc(const v90m_t *m, v90m_qc *q)
 }
 
 answer_t *v90m__answer(v90m_t *m) { return &m->u.a; }
+const sup_t *v90m__sup(const v90m_t *m) { return &m->sup; }
 orig_t   *v90m__orig(v90m_t *m) { return &m->u.o; }
 
 /* ------------------------------------------------------------ start-stop */

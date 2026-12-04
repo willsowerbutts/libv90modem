@@ -219,6 +219,29 @@ static int32_t log2q8(int64_t v)
     return (n << 8) + tab[i] + (((tab[i + 1] - tab[i]) * f) >> 4);
 }
 
+int32_t probe_log2q8_32(uint32_t v)
+{
+    static const uint16_t tab[17] = { 0, 22, 44, 63, 82, 100, 118, 134, 150, 165, 179, 193,
+                                      207, 220, 232, 244, 256 };
+    int n = 0, i, f;
+    uint32_t t = v;
+    if (v == 0) return -(64 << 8);
+    if (t >= 1u << 16) { t >>= 16; n += 16; }
+    if (t >= 1u << 8) { t >>= 8; n += 8; }
+    if (t >= 1u << 4) { t >>= 4; n += 4; }
+    if (t >= 1u << 2) { t >>= 2; n += 2; }
+    if (t >= 1u << 1) { n += 1; }
+    t = n >= 8 ? (v >> (n - 8)) & 0xffu : (v << (8 - n)) & 0xffu;
+    i = (int)(t >> 4); f = (int)(t & 15);
+    return (n << 8) + tab[i] + (((tab[i + 1] - tab[i]) * f) >> 4);
+}
+
+int probe_db10_32(uint32_t num, uint32_t den)
+{
+    /* (|difference| <= 64 << 8: times 30103 within 31 bits) */
+    return probe_db10_q8(probe_log2q8_32(num) - probe_log2q8_32(den));
+}
+
 int probe_db10(int64_t num, int64_t den)
 {
     /* 10 log10(2) = 3.0103 dB per octave -> 30.103 tenths; / 256 for Q8 */

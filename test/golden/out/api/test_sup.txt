@@ -1,0 +1,16 @@
+probe_db10_32 against probe_db10: 200000 of 200000 pairs the same
+v34
+  answerer: phase 1 rungs 7c evid 000 ms 5000 snr 370 avg 366 margin 51 fit 264 step 0 best -32768 level -1 below 0 run 0 hole 65535/65535 rates 28800/31200
+  caller: phase 1 rungs 7c evid 000 ms 5030 snr 370 avg 366 margin 71 fit 264 step 0 best -32768 level 3 below 0 run 0 hole 65535/65535 rates 31200/28800
+v90
+  answerer: phase 1 rungs 7c evid 000 ms 5010 snr 366 avg 366 margin 51 fit 264 step 0 best -32768 level 1 below 0 run 0 hole 65535/65535 rates 36000/31200
+  caller: phase 1 rungs 7c evid 000 ms 5000 snr 420 avg -32768 margin 55 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 31200/36000
+v32bis
+  answerer: phase 1 rungs 7c evid 000 ms 5030 snr 492 avg 522 margin 294 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 14400/14400
+  caller: phase 1 rungs 7c evid 000 ms 5000 snr 522 avg 522 margin 294 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 14400/14400
+v34 events
+  best 5 s into data mode -32768, 25 s in 370 (avg 366)
+  host gap seen 80..8079 samples after it, hint 80..8079
+  40 ms of silence: hole seen 160..8399 samples after it began, hole_ms 27, since_hole_ms up to 2950
+  noise +20 dB: avg 364 before, 237 3 s after; step seen 2000 samples after, at most 94
+sup: 78 checks, 0 failures

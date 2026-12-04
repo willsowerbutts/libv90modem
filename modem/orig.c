@@ -803,9 +803,6 @@ int orig_retrains(const orig_t *o)
 
 int orig_snr_db10(const orig_t *o)
 {
-    /* V.32bis: mean power of the points of each rate, signal space units
-     * squared (v32/test/test_code) */
-    static const int v32_pw[V32_NRATES] = { 40, 40, 40, 42, 41 };
     int v;
     if (!o->connected) return -1;
     if (o->phase == ORIG_V90) return v90a_snr_db10(&o->e.v90);     /* of the PCM downstream */
@@ -817,9 +814,7 @@ int orig_snr_db10(const orig_t *o)
     }
     if (o->phase == ORIG_V32) {
         if (o->e.leg.v32.rate < 0 || o->e.leg.v32.retraining) return -1;
-        /* 4096 = one unit squared, as v32rx_t.mse */
-        v = probe_db10((int64_t)v32_pw[o->e.leg.v32.rate] * 4096, o->e.leg.v32.rx.mse > 0 ? o->e.leg.v32.rx.mse : 1);
-        return v < 0 ? 0 : v > 600 ? 600 : v;
+        return v32_snr_db10(&o->e.leg.v32, o->e.leg.v32.rx.mse);
     }
     if (o->phase != ORIG_V22) return -1;
     /* as answer_snr_db10: 4096 = one unit squared, the points have a mean

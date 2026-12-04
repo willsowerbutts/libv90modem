@@ -18,6 +18,7 @@
  */
 #include <stddef.h>
 #include "v32_priv.h"
+#include "probe.h"
 
 /* ---------------- helpers ---------------- */
 
@@ -488,4 +489,20 @@ v32_act v32_policy_default(void *ctx, const v32_meas *x)
         }
     } else p->up_run = 0;
     return a;
+}
+
+int v32_snr_db10(const v32_t *m, int32_t mse)
+{
+    /* the mean power of the points of each rate, signal space units squared
+     * (v32/test/test_code); 4096 = one unit squared, as v32rx_t.mse */
+    static const int pw[V32_NRATES] = { 40, 40, 40, 42, 41 };
+    int v;
+    if (m->rate < 0) return -1;
+    v = probe_db10_32((uint32_t)pw[m->rate] * 4096, (uint32_t)(mse > 0 ? mse : 1));
+    return v < 0 ? 0 : v > 600 ? 600 : v;
+}
+
+int v32_margin_db10(const v32_t *m, int32_t mse)
+{
+    return m->rate < 0 ? 0 : (int)margin_db10(mse, v32_retrain_mse[m->rate]);
 }

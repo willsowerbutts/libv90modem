@@ -34,6 +34,44 @@ PCM upstream and the V.90 / V.92 caller none; none before data mode; a
 smaller size's prefix, a larger one's rest zeroed.
 Simulation and own answerer only.
 
+### Added, either role: the supervisor's measurements, every 10 ms (the link supervisor's stage 1)
+
+`modem/sup.c` (internal, #24): every 10 ms while connected, what the
+receiver of the modulation in force says of the line, in one form for
+every pump (`sup_meas_t`): the SNR now and its mean, the margin over where
+the rate is given up, the rate the mean supports, the level, the error
+watch's run of bad symbols, the last hole in the signal, and evidence
+(a step of 6 dB within a second, the level moved 3 dB, a collapse, a dead
+or lost signal, a hole, the host's reports within a second, the frame
+watch's suspicion); and over the call, the best mean (from 20 s into each
+data mode) and the seconds in a row 6 dB under it with the rate failing
+(Will Sowerbutts's long-run watch, voip-fixes b0118df). V.34 either role,
+the answering V.90 / V.92 modem's V.34 upstream, x2's and K56flex's
+upstream (the shared V.34 receiver, with F20's mean as the one average,
+in place of voip-fixes' 1.3 s one), V.32bis either role (its policy's
+mean, and the margin from that mean, where the policy's own is from the
+error now), and the V.90 / V.92 caller's PCM downstream (its watch's
+margin). Each pump's mean is its own: V.34's covers 1024 symbols and
+V.32bis's some 160 ms, so the step test reads a little differently by
+pump. Nothing reads it yet: the decision records (next) carry a copy,
+and stage 2's shadow supervisor will judge on it. Nothing the modem sends
+changes. `v90m_mem_size()` grows by 184 octets (x86-64 106568 to
+106752, 32-bit ARM 106256 to 106440). `v32_snr_db10` and
+`v32_margin_db10` (v32.h): V.32bis's figures for the sup and the caller's
+`v90m_stats.snr_db10`, whose table moves there from `orig.c`. Measured
+at the end of the host's block once 10 ms or more have passed (a block of
+80: every 10 ms), not once a sample, and with `probe_db10`'s results in
+32-bit arithmetic (`probe_log2q8_32`, `probe_db10_32`; its 64-bit division
+is a library call on ARMv5): they cost 0.17 % of V.90's data mode through
+the API on ARMv5 (`rig/bench_api`, one second of data mode, +54700 of
+32268780 instructions), where a measurement once a sample in 64-bit
+arithmetic cost 0.65 %. The engine benches (`make cost-check`) do not
+include the API (`bench_v90` here: 502 fewer a second, 16 ppm). `test_sup`:
+none before the call connects; V.34 at both ends, V.90 at both ends,
+V.32bis at both ends in data mode; the best from 20 s into data mode; the
+noise the answerer hears raised 20 dB, the step seen 250 ms after; the
+host's gap and hint as evidence for a second each.
+
 ### Added, calling: the PCM downstream moves back in step at a reported slip (line E11)
 
 The 0.8.0 follow-up's diagnosis, repaired: a host's `v90m_line_slip` now

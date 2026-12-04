@@ -56,5 +56,13 @@ int  proberx_noise(const proberx_t *r, int m);
 int  proberx_freq_off(const proberx_t *r);
 /* fixed-point helper: 10*log10(num/den) in 0.1 dB units */
 int  probe_db10(int64_t num, int64_t den);
+/* the same for 32-bit operands, the same result, in 32-bit arithmetic: no
+ * 64-bit division, which ARMv5 makes a library call (the supervisor's
+ * figures every 10 ms, sup.c) */
+int  probe_db10_32(uint32_t num, uint32_t den);
+/* its log2 in Q8 (probe_db10_32(a, b) is probe_db10_q8(probe_log2q8_32(a) -
+ * probe_log2q8_32(b))): a log taken once serves several ratios */
+int32_t probe_log2q8_32(uint32_t v);
+static inline int probe_db10_q8(int32_t d) { return d * 30103 / 256000; }
 
 #endif
